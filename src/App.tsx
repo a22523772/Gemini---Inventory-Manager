@@ -11,6 +11,7 @@ import Vendors from './pages/Vendors';
 import Transactions from './pages/Transactions';
 import Reports from './pages/Reports';
 import Purchases from './pages/Purchases';
+import OnlineOrders from './pages/OnlineOrders';
 import { useStore } from './store/useStore';
 
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="orders" element={<OnlineOrders />} />
           <Route path="products" element={<Products />} />
           <Route path="manage" element={<StockManage />} />
           <Route path="setup" element={<SetupGuide />} />

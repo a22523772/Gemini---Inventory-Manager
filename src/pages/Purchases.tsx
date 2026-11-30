@@ -1,6 +1,15 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { useStore, getOnOrderStockQty, parseSpecifications, isSpecificationMatch, getResolvedPoItems, getProductStatusInfo } from '../store/useStore';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  useStore,
+  getOnOrderStockQty,
+  parseSpecifications,
+  isSpecificationMatch,
+  getResolvedPoItems,
+  getProductStatusInfo,
+  resolveVendorThreshold,
+  PendingPurchaseOrderDraft
+} from '../store/useStore';
 import { Product, PurchaseOrder, PurchaseOrderItem, Vendor } from '../lib/db';
 import { performLocalInvoiceOcr, calculateSimilarity, optimizeImageForUpload } from '../lib/localOcrEngine';
 import { format } from 'date-fns';
@@ -11,7 +20,7 @@ import {
   Layers, Package, DollarSign, Calendar, ChevronRight, ChevronDown,
   ExternalLink, ZoomIn, ZoomOut, AlertCircle, ShoppingCart, Zap, Cpu,
   CheckCheck, FileSpreadsheet, ArrowDownToLine, Boxes, PackageCheck,
-  Images, Image as ImageIcon, ArrowUpDown, Filter, RotateCcw, Copy
+  Images, Image as ImageIcon, ArrowUpDown, Filter, RotateCcw, Copy, Pencil, Flame
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import SearchableProductCombobox from '../components/SearchableProductCombobox';
@@ -59,8 +68,13 @@ export default function Purchases() {
     operator,
     showToast,
     cloudSyncWarning,
-    clearCloudSyncWarning
+    clearCloudSyncWarning,
+    vendorFreeShippingThresholds,
+    setVendorFreeShippingThreshold,
+    pendingPurchaseOrderDraft,
+    clearPendingPurchaseOrderDraft
   } = useStore();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [batchLocation, setBatchLocation] = useState('倉庫');
@@ -142,6 +156,9 @@ export default function Purchases() {
     note: string;
   }>>([]);
   const [productSearchTerm, setProductSearchTerm] = useState<string>('');
+  const [pendingDraftConfirm, setPendingDraftConfirm] = useState<PendingPurchaseOrderDraft | null>(null);
+  const [isEditingCreateThreshold, setIsEditingCreateThreshold] = useState<boolean>(false);
+  const [createThresholdInput, setCreateThresholdInput] = useState<string>('');
 
   // Map for total stock quantity per product
   const productTotalStockMap = useMemo(() => {
@@ -216,6 +233,96 @@ export default function Purchases() {
 
     return Array.from(map.values()).sort((a, b) => a.vendor_name.localeCompare(b.vendor_name, 'zh-Hant'));
   }, [vendors, products, transactions, purchaseOrders, vendorMap]);
+
+  const applyPendingDraftToForm = (draft: PendingPurchaseOrderDraft, mode: 'replace' | 'append') => {
+    const mappedItems = (draft.items || []).map((it, idx) => ({
+      temp_id: `DRAFT_PO_ITEM_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      product_id: it.product_id,
+      name: it.name,
+      specification: it.specification || '',
+      ordered_quantity: Math.max(1, Number(it.ordered_quantity) || 1),
+      cost_price: Number(it.cost_price) || 0,
+      note: it.note || ''
+    }));
+
+    if (mode === 'replace') {
+      setNewPOItems(mappedItems);
+    } else {
+      setNewPOItems(prev => {
+        const next = [...prev];
+        mappedItems.forEach(item => {
+          const matchIdx = next.findIndex(
+            ex =>
+              ex.product_id === item.product_id &&
+              (ex.specification || '').trim().toLowerCase() === (item.specification || '').trim().toLowerCase()
+          );
+          if (matchIdx >= 0) {
+            next[matchIdx] = {
+              ...next[matchIdx],
+              ordered_quantity: Number(next[matchIdx].ordered_quantity || 0) + item.ordered_quantity
+            };
+          } else {
+            next.push(item);
+          }
+        });
+        return next;
+      });
+    }
+
+    if (draft.vendor_name || draft.vendor_id) {
+      const matched = allKnownVendors.find(
+        v =>
+          (draft.vendor_id && v.vendor_id === draft.vendor_id) ||
+          (draft.vendor_name && v.vendor_name.toLowerCase() === draft.vendor_name.toLowerCase())
+      );
+      setIsNewPOCustomVendor(false);
+      setNewPOVendorId(matched ? matched.vendor_id : draft.vendor_id || draft.vendor_name);
+      setNewPOVendorName(matched ? matched.vendor_name : draft.vendor_name || draft.vendor_id);
+    } else if (mode === 'replace') {
+      setIsNewPOCustomVendor(false);
+      setNewPOVendorId('');
+      setNewPOVendorName('');
+    }
+
+    if (draft.note && (mode === 'replace' || !newPONote.trim())) {
+      setNewPONote(draft.note);
+    }
+
+    setActiveTab('create');
+    showToast(`✅ 已從網路訂單帶入${draft.vendor_name ? `「${draft.vendor_name}」` : ''}缺貨明細（共 ${mappedItems.length} 項）`);
+  };
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'create' || tabParam === 'scan' || tabParam === 'list') {
+      setActiveTab(tabParam);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('tab');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!pendingPurchaseOrderDraft) return;
+    if (newPOItems.length === 0) {
+      applyPendingDraftToForm(pendingPurchaseOrderDraft, 'replace');
+      clearPendingPurchaseOrderDraft();
+    } else {
+      setPendingDraftConfirm(pendingPurchaseOrderDraft);
+      setActiveTab('create');
+      clearPendingPurchaseOrderDraft();
+    }
+  }, [pendingPurchaseOrderDraft]);
+
+  const newPOTotalCost = useMemo(
+    () => newPOItems.reduce((acc, it) => acc + (Number(it.ordered_quantity) || 0) * (Number(it.cost_price) || 0), 0),
+    [newPOItems]
+  );
+
+  const currentCreateVendorThreshold = useMemo(() => {
+    if (!newPOVendorId && !newPOVendorName) return undefined;
+    return resolveVendorThreshold(newPOVendorId || newPOVendorName, vendorFreeShippingThresholds, vendors);
+  }, [newPOVendorId, newPOVendorName, vendorFreeShippingThresholds, vendors]);
 
   // Map for quick product stock / location lookup
   const productDefaultLocationMap = useMemo(() => {
@@ -2347,6 +2454,170 @@ export default function Purchases() {
               </div>
             </div>
 
+            {/* Unsaved Items Confirmation Banner when transferring from OnlineOrders */}
+            {pendingDraftConfirm && (
+              <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5">
+                  <p className="font-bold text-amber-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>目前採購清單尚有 {newPOItems.length} 項未儲存商品，是否匯入「{pendingDraftConfirm.vendor_name || '未指定廠商'}」的 {pendingDraftConfirm.items.length} 項缺貨明細？</span>
+                  </p>
+                  <p className="text-[11px] text-amber-300/80">
+                    可選擇直接覆蓋目前明細、或將缺貨商品合併累加至現有採購單。
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyPendingDraftToForm(pendingDraftConfirm, 'replace');
+                      setPendingDraftConfirm(null);
+                    }}
+                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer"
+                  >
+                    覆蓋目前清單
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyPendingDraftToForm(pendingDraftConfirm, 'append');
+                      setPendingDraftConfirm(null);
+                    }}
+                    className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold rounded-lg cursor-pointer"
+                  >
+                    合併加入
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDraftConfirm(null)}
+                    className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg cursor-pointer"
+                  >
+                    忽略
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Free-Shipping Threshold Progress & Inline Editor */}
+            {(newPOVendorName || newPOVendorId) && (
+              <div className="bg-slate-900/80 border border-white/10 rounded-xl p-3.5 text-xs space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 flex-wrap font-mono tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 font-sans font-bold text-white">
+                      <Truck className="w-4 h-4 text-sky-400 shrink-0" />
+                      <span>{newPOVendorName || newPOVendorId} 免運試算</span>
+                    </span>
+                    <span className="text-slate-400">
+                      目前小計 <strong className="text-white">${newPOTotalCost.toLocaleString()}</strong>
+                    </span>
+                    {currentCreateVendorThreshold ? (
+                      <>
+                        <span className="text-slate-500">/</span>
+                        <span className="text-slate-300">
+                          門檻 <strong>${currentCreateVendorThreshold.toLocaleString()}</strong>
+                        </span>
+                        {newPOTotalCost >= currentCreateVendorThreshold ? (
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold">
+                            已達免運門檻
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold">
+                            還差 ${(currentCreateVendorThreshold - newPOTotalCost).toLocaleString()} 達免運
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="font-sans text-slate-400">尚未設定此供應商免運門檻</span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {isEditingCreateThreshold ? (
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative">
+                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 font-mono">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="100"
+                            autoFocus
+                            value={createThresholdInput}
+                            onChange={(e) => setCreateThresholdInput(e.target.value)}
+                            onKeyDown={async (e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const parsed = Number(createThresholdInput);
+                                const nextVal = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : undefined;
+                                await setVendorFreeShippingThreshold(newPOVendorId || newPOVendorName, nextVal, newPOVendorName);
+                                setIsEditingCreateThreshold(false);
+                                showToast(nextVal ? `✅ 已更新免運門檻 $${nextVal.toLocaleString()}` : 'ℹ️ 已清除免運門檻');
+                              }
+                            }}
+                            placeholder="金額 (0清除)"
+                            className="w-32 bg-slate-950 border border-indigo-400 rounded-lg pl-5 pr-2 py-1 text-xs font-mono tabular-nums text-white focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const parsed = Number(createThresholdInput);
+                            const nextVal = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : undefined;
+                            await setVendorFreeShippingThreshold(newPOVendorId || newPOVendorName, nextVal, newPOVendorName);
+                            setIsEditingCreateThreshold(false);
+                            showToast(nextVal ? `✅ 已更新免運門檻 $${nextVal.toLocaleString()}` : 'ℹ️ 已清除免運門檻');
+                          }}
+                          className="px-2.5 py-1 bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-bold rounded-lg"
+                        >
+                          儲存
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingCreateThreshold(false)}
+                          className="px-2 py-1 bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateThresholdInput(currentCreateVendorThreshold ? String(currentCreateVendorThreshold) : '');
+                          setIsEditingCreateThreshold(true);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3 text-sky-400" />
+                        <span>{currentCreateVendorThreshold ? '修改門檻' : '設定免運門檻'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsProductCatalogModalOpen(true)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Flame className="w-3 h-3" />
+                      <span>挑熱賣品湊免運</span>
+                    </button>
+                  </div>
+                </div>
+
+                {currentCreateVendorThreshold ? (
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        newPOTotalCost >= currentCreateVendorThreshold ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                      style={{
+                        width: `${Math.min(100, Math.round((newPOTotalCost / currentCreateVendorThreshold) * 100))}%`
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+
             {/* Product Picker Section */}
             <div className="space-y-3 bg-white/[0.02] border border-white/10 rounded-2xl p-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3556,6 +3827,11 @@ export default function Purchases() {
         onUpdateQuantity={handleUpdatePOItemQuantity}
         onAddCustomItem={handleAddCustomItemToNewPO}
         defaultVendorName={newPOVendorName}
+        selectedVendorId={newPOVendorId}
+        selectedVendorName={newPOVendorName}
+        currentOrderTotal={newPOTotalCost}
+        vendorFreeShippingThresholds={vendorFreeShippingThresholds}
+        onUpdateVendorThreshold={setVendorFreeShippingThreshold}
       />
 
       {/* PO Invoice Photo Management / Upload Modal */}

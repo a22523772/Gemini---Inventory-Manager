@@ -100,6 +100,7 @@ export type Vendor = {
   name?: string; // Alias for vendor_name
   contact?: string;
   phone?: string;
+  free_shipping_threshold?: number; // 免運門檻金額 (元)
 };
 
 export type Transaction = {
@@ -135,7 +136,7 @@ export type Transaction = {
 // Queue item type
 export type SyncItem = {
   id: string; // local uuid
-  action: 'stockIn' | 'batchStockIn' | 'stockOut' | 'adjustStock' | 'addProduct' | 'addVendor' | 'editProduct' | 'deleteProduct' | 'editVendor' | 'deleteVendor' | 'addPurchaseOrder' | 'editPurchaseOrder' | 'deletePurchaseOrder' | 'batchShipment' | 'overwriteTransactions' | 'overwriteStock' | 'overwritePurchaseOrders' | 'overwriteProducts' | 'overwriteVendors';
+  action: 'stockIn' | 'batchStockIn' | 'stockOut' | 'adjustStock' | 'addProduct' | 'addVendor' | 'editProduct' | 'deleteProduct' | 'editVendor' | 'deleteVendor' | 'addPurchaseOrder' | 'editPurchaseOrder' | 'deletePurchaseOrder' | 'batchShipment' | 'saveOnlineOrders' | 'overwriteTransactions' | 'overwriteStock' | 'overwritePurchaseOrders' | 'overwriteProducts' | 'overwriteVendors';
   payload: any;
   timestamp: string;
 };

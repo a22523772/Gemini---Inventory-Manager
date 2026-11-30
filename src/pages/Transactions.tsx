@@ -456,23 +456,30 @@ export default function Transactions() {
           ? `+${t.quantity}` 
           : `-${t.quantity}`;
 
+      const safeCsvText = (val: unknown, allowSignedNumber = false) => {
+        const s = String(val ?? '');
+        const isFormulaRisk = /^[=+\-@\t\r]/.test(s) && !(allowSignedNumber && /^[+-]\d+(?:\.\d+)?$/.test(s));
+        const neutralized = isFormulaRisk ? `'${s}` : s;
+        return `"${neutralized.replace(/"/g, '""')}"`;
+      };
+
       return [
-        `"${String(t.transaction_id || '').replace(/"/g, '""')}"`,
-        `"${String(t.online_order_id || '').replace(/"/g, '""')}"`,
-        `"${String(plat || '').replace(/"/g, '""')}"`,
-        `"${String(typeLbl || '').replace(/"/g, '""')}"`,
-        `"${String(t.product_id || '').replace(/"/g, '""')}"`,
-        `"${String(pName || '').replace(/"/g, '""')}"`,
-        `"${String(t.specification || '').replace(/"/g, '""')}"`,
-        `"${formattedQty}"`,
+        safeCsvText(t.transaction_id || ''),
+        safeCsvText(t.online_order_id || ''),
+        safeCsvText(plat || ''),
+        safeCsvText(typeLbl || ''),
+        safeCsvText(t.product_id || ''),
+        safeCsvText(pName || ''),
+        safeCsvText(t.specification || ''),
+        safeCsvText(formattedQty, true),
         cost,
         price,
-        `"${String(vendorName || '').replace(/"/g, '""')}"`,
-        `"${String(loc || '').replace(/"/g, '""')}"`,
-        `"${String(formatTxDate(t.date)).replace(/"/g, '""')}"`,
-        `"${String(t.operator || '').replace(/"/g, '""')}"`,
-        `"${forced}"`,
-        `"${String(t.note || '').replace(/"/g, '""')}"`
+        safeCsvText(vendorName || ''),
+        safeCsvText(loc || ''),
+        safeCsvText(formatTxDate(t.date)),
+        safeCsvText(t.operator || ''),
+        safeCsvText(forced),
+        safeCsvText(t.note || '')
       ].join(',');
     });
 
@@ -485,6 +492,7 @@ export default function Transactions() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     useStore.getState().showToast(`✅ 已成功匯出 ${filteredTransactions.length} 筆進出貨紀錄！`);
   };
 

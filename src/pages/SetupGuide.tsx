@@ -1,12 +1,15 @@
 import { useState, useEffect, useRef, ChangeEvent } from 'react';
-import { useStore, validateFullBackupPayload, countBackupPhotos, FullSiteBackup } from '../store/useStore';
-import { Save, Check, RefreshCw, FileCode2, AlertTriangle, X, Key, Eye, EyeOff, Trash2, ListFilter, AlertCircle, Copy, CheckCheck, Download, Upload, Database, ShieldCheck, Image as ImageIcon } from 'lucide-react';
+import { useStore, validateFullBackupPayload, countBackupPhotos, FullSiteBackup, validateGasApiUrl, normalizeGasApiUrl } from '../store/useStore';
+import { Save, Check, RefreshCw, FileCode2, AlertTriangle, X, Key, Eye, EyeOff, Trash2, ListFilter, AlertCircle, Copy, CheckCheck, Download, Upload, Database, ShieldCheck, Image as ImageIcon, Wifi } from 'lucide-react';
 import { getGeminiAPIKey, setGeminiAPIKey as saveGeminiKey, clearGeminiAPIKey } from '../lib/geminiClient';
 
 export default function SetupGuide() {
   const {
     gasApiUrl,
     setGasApiUrl,
+    gasApiToken,
+    setGasApiToken,
+    testGasConnection,
     syncData,
     syncQueue,
     clearSyncQueue,
@@ -25,6 +28,8 @@ export default function SetupGuide() {
     importFullBackup
   } = useStore();
   const [url, setUrl] = useState(gasApiUrl);
+  const [apiToken, setApiToken] = useState(gasApiToken);
+  const [showApiToken, setShowApiToken] = useState(false);
   const [geminiKey, setGeminiKey] = useState(getGeminiAPIKey() || '');
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -32,6 +37,13 @@ export default function SetupGuide() {
   const [showQueueDetails, setShowQueueDetails] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
   const [tab, setTab] = useState<'settings' | 'docs'>('settings');
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{
+    ok: boolean;
+    getOk: boolean;
+    postOk: boolean;
+    message: string;
+  } | null>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
 
   const [confirmAction, setConfirmAction] = useState<{
@@ -60,10 +72,50 @@ export default function SetupGuide() {
     setUrl(gasApiUrl);
   }, [gasApiUrl]);
 
+  useEffect(() => {
+    setApiToken(gasApiToken);
+  }, [gasApiToken]);
+
+  useEffect(() => {
+    if (error && syncQueue.length > 0) {
+      setShowQueueDetails(true);
+    }
+  }, [error, syncQueue.length]);
+
+  const urlCheck = url.trim() ? validateGasApiUrl(url) : null;
+  const hasMultiAccountPath = /\/macros(?:\/a\/[^/]+)?\/u\/\d+\/s\//i.test(url);
+
   const handleSave = async () => {
-    await setGasApiUrl(url);
+    const normalized = normalizeGasApiUrl(url);
+    await setGasApiUrl(normalized);
+    await setGasApiToken(apiToken);
+    setUrl(normalized);
+    setApiToken(apiToken.trim());
+    setConnectionTestResult(null);
     setSaved(true);
+    if (hasMultiAccountPath) {
+      useStore.getState().showToast('✅ 已自動移除多帳號 /u/ 路徑並儲存設定');
+    }
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const handleTestConnection = async () => {
+    setIsTestingConnection(true);
+    setConnectionTestResult(null);
+    try {
+      const res = await testGasConnection(url, apiToken);
+      setConnectionTestResult({
+        ok: res.ok,
+        getOk: res.getOk,
+        postOk: res.postOk,
+        message: res.message
+      });
+      if (res.normalizedUrl && res.normalizedUrl !== url.trim()) {
+        setUrl(res.normalizedUrl);
+      }
+    } finally {
+      setIsTestingConnection(false);
+    }
   };
 
   const handleSaveGeminiKey = () => {
@@ -290,22 +342,102 @@ export default function SetupGuide() {
               </div>
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl">
-              <h2 className="text-base font-bold text-[var(--color-text-main)] mb-4">Google Apps Script 網址</h2>
+            <div className="glass-panel p-4 rounded-2xl space-y-3">
+              <h2 className="text-base font-bold text-[var(--color-text-main)]">Google Apps Script 網址</h2>
               <input
                 type="url"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setConnectionTestResult(null);
+                }}
                 placeholder="https://script.google.com/macros/s/.../exec"
-                className="w-full rounded-xl border border-white/10 bg-white/5 py-3 px-3 text-sm text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-[var(--color-accent-blue)] focus:ring-1 focus:ring-[var(--color-accent-blue)] outline-none"
+                className="w-full rounded-xl border border-white/10 bg-white/5 py-3 px-3 text-sm text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-[var(--color-accent-blue)] focus:ring-1 focus:ring-[var(--color-accent-blue)] outline-none font-mono"
               />
-              <button
-                onClick={handleSave}
-                className="mt-4 w-full flex items-center justify-center py-3 px-4 rounded-xl text-sm font-bold text-[#0f172a] bg-[var(--color-accent-blue)] hover:opacity-90 active:scale-95 transition-all"
-              >
-                {saved ? <Check className="w-5 h-5 mr-2" /> : <Save className="w-5 h-5 mr-2" />}
-                {saved ? '已儲存！' : '儲存網址'}
-              </button>
+
+              <div className="pt-1 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>API 存取保護金鑰 (選填，建議設定)</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400">與 GAS 腳本頂端 API_TOKEN 一致即可</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showApiToken ? 'text' : 'password'}
+                    value={apiToken}
+                    onChange={(e) => {
+                      setApiToken(e.target.value);
+                      setConnectionTestResult(null);
+                    }}
+                    placeholder="若 GAS 腳本未設定 API_TOKEN 可留空"
+                    className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-3 pr-10 text-xs text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiToken(!showApiToken)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    aria-label="切換顯示存取金鑰"
+                  >
+                    {showApiToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  提示：瀏覽器跨網域存取須將部署設為「所有人」，請妥善保密 <code className="font-mono">/exec</code> 網址；搭配 <code className="font-mono">API_TOKEN</code> 可防止他人猜到或取得網址後任意讀寫試算表。
+                </p>
+              </div>
+
+              {hasMultiAccountPath && (
+                <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+                  偵測到網址含有 Google 多帳號代碼（<code className="font-mono">/u/0/</code>），跨網域同步容易失敗；儲存時系統會自動為您修正為標準網址。
+                </div>
+              )}
+
+              {urlCheck && (!urlCheck.valid || urlCheck.warning) && (
+                <div className={`text-xs rounded-xl px-3 py-2 border ${
+                  !urlCheck.valid
+                    ? 'text-rose-300 bg-rose-500/10 border-rose-500/30'
+                    : 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                }`}>
+                  {urlCheck.error || urlCheck.warning}
+                </div>
+              )}
+
+              {connectionTestResult && (
+                <div className={`text-xs rounded-xl p-3 border space-y-1.5 ${
+                  connectionTestResult.ok
+                    ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/30'
+                    : 'text-rose-200 bg-rose-500/10 border-rose-500/30'
+                }`}>
+                  <div className="font-bold flex items-center gap-2">
+                    <span>{connectionTestResult.ok ? '✅ 雲端連線診斷通過' : '❌ 雲端連線診斷異常'}</span>
+                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/30">
+                      GET {connectionTestResult.getOk ? '正常' : '失敗'} / POST {connectionTestResult.postOk ? '正常' : '失敗'}
+                    </span>
+                  </div>
+                  <p className="opacity-90 leading-relaxed">{connectionTestResult.message}</p>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button
+                  onClick={handleSave}
+                  className="flex-1 flex items-center justify-center py-3 px-4 rounded-xl text-sm font-bold text-[#0f172a] bg-[var(--color-accent-blue)] hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                >
+                  {saved ? <Check className="w-5 h-5 mr-2" /> : <Save className="w-5 h-5 mr-2" />}
+                  {saved ? '已儲存！' : '儲存連線設定'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestConnection}
+                  disabled={isTestingConnection || !url.trim()}
+                  className="sm:w-44 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-50 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Wifi className={`w-4 h-4 text-sky-400 ${isTestingConnection ? 'animate-pulse' : ''}`} />
+                  <span>{isTestingConnection ? '連線測試中...' : '測試雲端連線'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="glass-panel p-4 rounded-2xl">
@@ -370,10 +502,29 @@ export default function SetupGuide() {
               {error && (
                 <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <span className="font-bold">同步中斷提示：</span> {error}
-                    <div className="text-[11px] text-rose-300/80 mt-1">
-                      可能原因：Google 試算表端尚未部署最新版 Apps Script 腳本，或網路暫時中斷。您可以點擊「清空待同步佇列」消除此錯誤，或至「使用教學」複製最新腳本更新試算表。
+                  <div className="flex-1 space-y-1.5">
+                    <div>
+                      <span className="font-bold">同步中斷提示：</span> {error}
+                    </div>
+                    <div className="text-[11px] text-rose-300/85 leading-relaxed">
+                      建議檢查：(1) GAS 部署「誰可以存取」是否設為「所有人」且網址為 <code className="font-mono">/exec</code>；(2) 是否已複製「後端代碼與文件」最新 v2.6 腳本並以「新版本」重新部署；(3) 若僅單筆舊操作卡住，可於下方明細單獨移除該筆再重試。
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handleTestConnection}
+                        disabled={isTestingConnection || !url.trim()}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-rose-100 border border-white/15 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {isTestingConnection ? '測試中...' : '執行連線診斷'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('docs')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer"
+                      >
+                        前往「後端代碼與文件」更新腳本 →
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -384,7 +535,7 @@ export default function SetupGuide() {
                   onClick={syncData}
                   disabled={isLoading || !gasApiUrl}
                   className={`flex-1 flex items-center justify-center py-2.5 px-4 rounded-xl text-xs font-bold active:scale-95 transition-all outline-none ${
-                    isLoading || !gasApiUrl ? 'bg-white/5 text-[var(--color-text-dim)] cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 font-black'
+                    isLoading || !gasApiUrl ? 'bg-white/5 text-[var(--color-text-dim)] cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 font-black cursor-pointer'
                   }`}
                 >
                   <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -441,6 +592,10 @@ export default function SetupGuide() {
                         editVendor: '編輯廠商',
                         deleteVendor: '刪除廠商',
                         batchShipment: '批次訂單出貨',
+                        saveOnlineOrders: '儲存網路訂單',
+                        updateOnlineOrder: '更新網路訂單狀態',
+                        deleteOnlineOrder: '刪除網路訂單',
+                        reformatDatabase: '資料庫維護整理',
                         overwriteStock: '覆寫雲端庫存',
                         overwriteTransactions: '覆寫雲端交易紀錄',
                         overwritePurchaseOrders: '覆寫雲端採購單',
@@ -454,18 +609,36 @@ export default function SetupGuide() {
                         detailText = `單號: ${p.po_id || p.batch_tx_id || '-'} (${p.items?.length || 0} 項商品)`;
                       } else if (item.action === 'stockIn') {
                         detailText = `${p.name || p.product_name || p.product_id} x${p.quantity} (${p.specification || '無規格'})`;
-                      } else if (item.action === 'editPurchaseOrder') {
+                      } else if (item.action === 'editPurchaseOrder' || item.action === 'addPurchaseOrder') {
                         detailText = `採購單: ${p.po_id} (狀態: ${p.status || '-'})`;
                       } else if (item.action === 'stockOut') {
                         detailText = `${p.name || p.product_id} x${p.quantity} (${p.platform || '出貨'})`;
+                      } else if (item.action === 'addVendor' || item.action === 'editVendor') {
+                        detailText = `${p.vendor_name || p.name || p.vendor_id}${p.free_shipping_threshold ? ` (免運門檻 $${p.free_shipping_threshold})` : ''}`;
+                      } else if (item.action === 'saveOnlineOrders') {
+                        const ordersArr = Array.isArray(p.orders) ? p.orders : [];
+                        detailText = `共 ${ordersArr.length} 筆網單 (${ordersArr.slice(0, 2).map((o: any) => o.order_id).join(', ')})`;
                       } else {
-                        detailText = p.product_id || p.po_id || p.order_id || JSON.stringify(p).substring(0, 30);
+                        detailText = p.product_id || p.po_id || p.order_id || p.vendor_id || JSON.stringify(p).substring(0, 30);
                       }
+                      const isBlockedHead = qIdx === 0 && Boolean(error);
 
                       return (
-                        <div key={item.id || qIdx} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-black/40 border border-white/5 text-xs">
+                        <div
+                          key={item.id || qIdx}
+                          className={`flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg text-xs border ${
+                            isBlockedHead
+                              ? 'bg-rose-500/10 border-rose-500/40'
+                              : 'bg-black/40 border-white/5'
+                          }`}
+                        >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span className="w-5 text-slate-500 font-mono text-[11px] shrink-0">{qIdx + 1}.</span>
+                            {isBlockedHead && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-500/30 text-rose-200 border border-rose-500/40 shrink-0">
+                                卡住中
+                              </span>
+                            )}
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">
                               {actionName}
                             </span>
@@ -477,10 +650,15 @@ export default function SetupGuide() {
                             </span>
                             <button
                               onClick={() => removeFromSyncQueue(item.id)}
-                              className="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded transition-colors cursor-pointer"
+                              className={`px-2 py-1 rounded transition-colors cursor-pointer flex items-center gap-1 ${
+                                isBlockedHead
+                                  ? 'text-rose-200 bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-bold'
+                                  : 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10'
+                              }`}
                               title="自佇列中單獨移除此項"
                             >
                               <X className="w-3.5 h-3.5" />
+                              {isBlockedHead && <span>移除此筆</span>}
                             </button>
                           </div>
                         </div>
@@ -736,7 +914,7 @@ export default function SetupGuide() {
                 <p className="text-[var(--color-text-dim)] mt-1">請建立一個 Google Sheet，並確保下方有這六個工作表（<strong>欄位順序無須固定，系統會依照第 1 列的表頭名稱自動動態對齊，只要包含該欄位即可</strong>）：</p>
                 <ul className="list-disc pl-5 mt-2 space-y-1 text-white/80 font-mono text-xs break-words">
                   <li><strong>products</strong> (商品表): product_id, barcode, name, category, brand, unit, cost_price, vendor_id, has_expiry, specification, min_stock, is_discontinued, expected_restock_date, created_at</li>
-                  <li><strong>vendors</strong> (供應商): vendor_id, vendor_name, contact, phone</li>
+                  <li><strong>vendors</strong> (供應商): vendor_id, vendor_name, contact, phone, free_shipping_threshold</li>
                   <li><strong>stock</strong> (庫存表): stock_id, product_id, name, location, floor, area, quantity, expiry_date, specification, last_update</li>
                   <li><strong>transactions</strong> (交易明細表): transaction_id, online_order_id, platform, product_id, name, type, quantity, price, location, floor, area, specification, cost_price, vendor_id, date, note, operator</li>
                   <li><strong>purchase_orders</strong> (採購單表): po_id, vendor_id, vendor_name, product_id, name, specification, ordered_quantity, received_quantity, cost_price, status, order_date, expected_date, note, operator, invoice_number, invoice_image_url</li>
@@ -799,7 +977,23 @@ export default function SetupGuide() {
                     <span>{copiedScript ? '已複製！' : '複製代碼'}</span>
                   </button>
                   <pre id="gas-script-code" className="bg-black/50 border border-white/10 text-[var(--color-text-dim)] p-4 pt-10 rounded-xl overflow-x-auto text-xs font-mono max-h-[500px]">
-{`function getProdNameMap(ss) {
+{`// === 選填安全設定：API 存取保護金鑰 (建議自訂密碼，防止未授權讀寫) ===
+// 若留空 '' 則維持免金鑰運作；若填入自訂密碼，請同步填至系統「設定與同步 > API 存取保護金鑰」
+var API_TOKEN = '';
+
+function isAuthorizedRequest(e) {
+  var expected = String(API_TOKEN || '').trim();
+  if (!expected) {
+    try {
+      expected = String(PropertiesService.getScriptProperties().getProperty('API_TOKEN') || '').trim();
+    } catch (propErr) {}
+  }
+  if (!expected) return true;
+  var provided = (e && e.parameter && e.parameter.token) ? String(e.parameter.token).trim() : '';
+  return provided === expected;
+}
+
+function getProdNameMap(ss) {
   var pSheet = ss.getSheetByName('products');
   var map = {};
   if (pSheet && pSheet.getLastRow() > 1) {
@@ -914,11 +1108,22 @@ function restoreSheetData(sheet, snapshot) {
 }
 
 function doPost(e) {
-  var action = e.parameter.action;
-  var data = JSON.parse(e.postData.contents);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  try {
+    if (!isAuthorizedRequest(e)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        error: 'Unauthorized: API 金鑰驗證失敗，請確認存取金鑰設定'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
+    if (action === 'ping') {
+      return ContentService.createTextOutput(JSON.stringify({ success: true, version: 'v2.6' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var rawPostBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var data = rawPostBody ? JSON.parse(rawPostBody) : {};
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  if (action === 'addProduct') {
+    if (action === 'addProduct') {
     var prodSheet = ss.getSheetByName('products');
     if (!prodSheet) prodSheet = ss.insertSheet('products');
     
@@ -1119,6 +1324,7 @@ function doPost(e) {
       if (headers.indexOf('specification') === -1) { headers.push('specification'); prodSheet.getRange(1, headers.length).setValue('specification'); }
       if (headers.indexOf('min_stock') === -1) { headers.push('min_stock'); prodSheet.getRange(1, headers.length).setValue('min_stock'); }
       if (headers.indexOf('is_discontinued') === -1) { headers.push('is_discontinued'); prodSheet.getRange(1, headers.length).setValue('is_discontinued'); }
+      if (headers.indexOf('expected_restock_date') === -1) { headers.push('expected_restock_date'); prodSheet.getRange(1, headers.length).setValue('expected_restock_date'); }
 
       var values = prodSheet.getDataRange().getValues();
       var idIndex = headers.indexOf('product_id');
@@ -1171,19 +1377,53 @@ function doPost(e) {
     var vendorSheet = ss.getSheetByName('vendors');
     if (!vendorSheet) vendorSheet = ss.insertSheet('vendors');
     if (vendorSheet.getLastRow() === 0) {
-      vendorSheet.appendRow(['vendor_id', 'vendor_name', 'contact', 'phone']);
+      vendorSheet.appendRow(['vendor_id', 'vendor_name', 'contact', 'phone', 'free_shipping_threshold']);
     }
-    vendorSheet.appendRow([data.vendor_id, data.vendor_name, data.contact || '', data.phone || '']);
+    var vHeaders = vendorSheet.getRange(1, 1, 1, vendorSheet.getLastColumn()).getValues()[0];
+    if (vHeaders.indexOf('free_shipping_threshold') === -1 && Number(data.free_shipping_threshold) > 0) {
+      vendorSheet.getRange(1, vHeaders.length + 1).setValue('free_shipping_threshold');
+      vHeaders.push('free_shipping_threshold');
+    }
+    var addVRow = [];
+    for (var h = 0; h < vHeaders.length; h++) {
+      var vKey = vHeaders[h];
+      if (vKey === 'free_shipping_threshold') {
+        addVRow.push(Number(data.free_shipping_threshold) > 0 ? Number(data.free_shipping_threshold) : '');
+      } else {
+        addVRow.push(data[vKey] || '');
+      }
+    }
+    vendorSheet.appendRow(addVRow);
     return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === 'editVendor') {
     var vendorSheet = ss.getSheetByName('vendors');
     if (vendorSheet && vendorSheet.getLastRow() > 1) {
+      var vHeaders = vendorSheet.getRange(1, 1, 1, vendorSheet.getLastColumn()).getValues()[0];
+      if (vHeaders.indexOf('free_shipping_threshold') === -1 && Number(data.free_shipping_threshold) > 0) {
+        vendorSheet.getRange(1, vHeaders.length + 1).setValue('free_shipping_threshold');
+        vHeaders.push('free_shipping_threshold');
+      }
       var values = vendorSheet.getDataRange().getValues();
+      var vidCol = vHeaders.indexOf('vendor_id');
+      if (vidCol === -1) vidCol = 0;
       for (var i = 1; i < values.length; i++) {
-        if (values[i][0] == data.vendor_id) {
-          vendorSheet.getRange(i+1, 2, 1, 3).setValues([[data.vendor_name, data.contact || '', data.phone || '']]);
+        if (values[i][vidCol] == data.vendor_id) {
+          var editVRow = [];
+          for (var h = 0; h < vHeaders.length; h++) {
+            var vKey = vHeaders[h];
+            if (vKey === 'vendor_id') {
+              editVRow.push(data.vendor_id);
+            } else if (vKey === 'vendor_name') {
+              editVRow.push(data.vendor_name || '');
+            } else if (vKey === 'free_shipping_threshold') {
+              editVRow.push(Number(data.free_shipping_threshold) > 0 ? Number(data.free_shipping_threshold) : '');
+            } else {
+              editVRow.push(data[vKey] || '');
+            }
+          }
+          vendorSheet.getRange(i + 1, 1, 1, vHeaders.length).setValues([editVRow]);
           break;
         }
       }
@@ -1569,145 +1809,10 @@ function doPost(e) {
     }
   }
 
-  if(action === 'batchShipment') {
-    var stockSheet = ss.getSheetByName('stock');
-    var transSheet = ss.getSheetByName('transactions');
-    var orderSheet = ss.getSheetByName('網路訂單');
-    var now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy/M/d  HH:mm:ss");
-    var prodNameMapBatch = getProdNameMap(ss);
-
-    // 1. 處理庫存扣減與交易明細寫入
-    var items = data.items || [];
-    if (items.length > 0) {
-      var stockHeaders = [];
-      var sValues = [];
-      var sIdIdx = -1, sPidIdx = -1, sQtyIdx = -1, sUpdateIdx = -1;
-      if (stockSheet && stockSheet.getLastRow() > 1) {
-        stockHeaders = stockSheet.getRange(1, 1, 1, stockSheet.getLastColumn()).getValues()[0];
-        sIdIdx = stockHeaders.indexOf('stock_id');
-        sPidIdx = stockHeaders.indexOf('product_id');
-        sQtyIdx = stockHeaders.indexOf('quantity');
-        sUpdateIdx = stockHeaders.indexOf('last_update');
-        sValues = stockSheet.getDataRange().getValues();
-      }
-
-      var transHeaders = [];
-      if (!transSheet) transSheet = ss.insertSheet('transactions');
-      if (transSheet.getLastRow() === 0) {
-        transHeaders = ['transaction_id', 'online_order_id', 'platform', 'product_id', 'name', 'type', 'quantity', 'price', 'location', 'floor', 'area', 'specification', 'cost_price', 'vendor_id', 'date', 'note', 'operator'];
-        transSheet.appendRow(transHeaders);
-      } else {
-        transHeaders = transSheet.getRange(1, 1, 1, transSheet.getLastColumn()).getValues()[0];
-        var tBatchNameIdx = transHeaders.indexOf('name');
-        if (tBatchNameIdx === -1) {
-          for (var th = 0; th < transHeaders.length; th++) {
-            var thStr = String(transHeaders[th] || '').trim().toLowerCase();
-            if (thStr === 'product_name' || thStr === '商品名稱' || thStr === '品名') {
-              transSheet.getRange(1, th + 1).setValue('name');
-              transHeaders[th] = 'name';
-              tBatchNameIdx = th;
-              break;
-            }
-          }
-          if (tBatchNameIdx === -1) {
-            transHeaders.push('name');
-            transSheet.getRange(1, transHeaders.length).setValue('name');
-          }
-        }
-      }
-
-      for (var it = 0; it < items.length; it++) {
-        var itm = items[it];
-        var stockId = String(itm.stock_id || '').trim();
-        var productId = String(itm.product_id || '').trim();
-        var deductNeeded = Number(itm.quantity) || 0;
-
-        // 優先以 stock_id 扣減
-        if (stockSheet && sValues.length > 1 && deductNeeded > 0) {
-          if (stockId && sIdIdx !== -1) {
-            for (var r = 1; r < sValues.length && deductNeeded > 0; r++) {
-              if (String(sValues[r][sIdIdx] || '').trim() === stockId) {
-                var currQ = Number(sValues[r][sQtyIdx]) || 0;
-                var deductRow = Math.min(currQ, deductNeeded);
-                deductNeeded -= deductRow;
-                var newQ = currQ - deductRow;
-                if (newQ <= 0) {
-                  stockSheet.deleteRow(r + 1);
-                  sValues.splice(r, 1);
-                  r--;
-                } else {
-                  stockSheet.getRange(r + 1, sQtyIdx + 1).setValue(newQ);
-                  sValues[r][sQtyIdx] = newQ;
-                  if (sUpdateIdx !== -1) stockSheet.getRange(r + 1, sUpdateIdx + 1).setValue(now);
-                }
-                break;
-              }
-            }
-          }
-
-          // 次依 product_id 扣減
-          if (deductNeeded > 0 && productId && sPidIdx !== -1) {
-            for (var r2 = sValues.length - 1; r2 >= 1 && deductNeeded > 0; r2--) {
-              if (String(sValues[r2][sPidIdx] || '').trim().toLowerCase() === productId.toLowerCase()) {
-                var currQ2 = Number(sValues[r2][sQtyIdx]) || 0;
-                var deductRow2 = Math.min(currQ2, deductNeeded);
-                deductNeeded -= deductRow2;
-                var newQ2 = currQ2 - deductRow2;
-                if (newQ2 <= 0) {
-                  stockSheet.deleteRow(r2 + 1);
-                  sValues.splice(r2, 1);
-                } else {
-                  stockSheet.getRange(r2 + 1, sQtyIdx + 1).setValue(newQ2);
-                  sValues[r2][sQtyIdx] = newQ2;
-                  if (sUpdateIdx !== -1) stockSheet.getRange(r2 + 1, sUpdateIdx + 1).setValue(now);
-                }
-              }
-            }
-          }
-        }
-
-        // 寫入交易紀錄
-        itm.transaction_id = itm.transaction_id || Utilities.getUuid();
-        itm.type = itm.type || 'stock_out';
-        itm.date = itm.date || now;
-        itm.cost_price = Number(itm.cost_price) || 0;
-        itm.price = Number(itm.price) || 0;
-        var cleanBatchPid = String(itm.product_id || '').trim().toLowerCase();
-        var rowData = [];
-        for (var k = 0; k < transHeaders.length; k++) {
-          var kName = transHeaders[k];
-          var val = itm[kName];
-          if ((val === undefined || val === '') && (kName === 'name' || kName === 'product_name')) {
-            val = itm.name || itm.product_name || (cleanBatchPid ? prodNameMapBatch[cleanBatchPid] : '') || '';
-          }
-          rowData.push(val !== undefined ? val : '');
-        }
-        transSheet.appendRow(rowData);
-      }
-    }
-
-    // 2. 刪除網路訂單工作表對應單號
-    var targetOrderId = String(data.order_id || '').trim();
-    if (orderSheet && orderSheet.getLastRow() > 1 && targetOrderId) {
-      var oHeaders = orderSheet.getRange(1, 1, 1, orderSheet.getLastColumn()).getValues()[0];
-      var oIdIdx = oHeaders.indexOf('order_id');
-      if (oIdIdx === -1) oIdIdx = oHeaders.indexOf('訂單編號');
-      if (oIdIdx !== -1) {
-        var oVals = orderSheet.getDataRange().getValues();
-        for (var orow = oVals.length - 1; orow >= 1; orow--) {
-          if (String(oVals[orow][oIdIdx]).trim() === targetOrderId) {
-            orderSheet.deleteRow(orow + 1);
-          }
-        }
-      }
-    }
-
-    return ContentService.createTextOutput(JSON.stringify({success: true, message: 'Batch shipment completed'})).setMimeType(ContentService.MimeType.JSON);
-  }
-  
   if(action === 'stockOut') {
     var stockSheet = ss.getSheetByName('stock');
     var transSheet = ss.getSheetByName('transactions');
+    if (!transSheet) transSheet = ss.insertSheet('transactions');
     var now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy/M/d  HH:mm:ss");
     var stockId = String(data.stock_id || '').trim();
     var productId = String(data.product_id || '').trim();
@@ -2261,11 +2366,14 @@ function doPost(e) {
     try {
       vendorSheet = ss.getSheetByName('vendors');
       if (!vendorSheet) vendorSheet = ss.insertSheet('vendors');
-      var vendorHeaders = ['vendor_id', 'vendor_name', 'contact', 'phone'];
+      var vendorHeaders = ['vendor_id', 'vendor_name', 'contact', 'phone', 'free_shipping_threshold'];
       if (vendorSheet.getLastRow() > 0) {
         var existingVH = vendorSheet.getRange(1, 1, 1, vendorSheet.getLastColumn()).getValues()[0];
         if (existingVH && existingVH.length > 0 && String(existingVH[0]).trim()) {
           vendorHeaders = existingVH.slice();
+          if (vendorHeaders.indexOf('free_shipping_threshold') === -1) {
+            vendorHeaders.push('free_shipping_threshold');
+          }
         }
       }
 
@@ -2279,6 +2387,9 @@ function doPost(e) {
           var val = v[key];
           if ((val === undefined || val === '') && key === 'vendor_name') {
             val = v.vendor_name || v.name || '';
+          }
+          if (key === 'free_shipping_threshold') {
+            val = Number(val) > 0 ? Number(val) : '';
           }
           row.push(clampSheetCell(val));
         }
@@ -2311,9 +2422,16 @@ function doPost(e) {
     var orderSheet = ss.getSheetByName('網路訂單');
     if (orderSheet && orderSheet.getLastRow() > 1) {
       var headers = orderSheet.getRange(1, 1, 1, orderSheet.getLastColumn()).getValues()[0];
-      var orderIdIdx = headers.indexOf('order_id');
-      var statusIdx = headers.indexOf('status');
-      var productIdIdx = headers.indexOf('product_id');
+      var orderIdIdx = -1;
+      var statusIdx = -1;
+      var productIdIdx = -1;
+      for (var hIdx = 0; hIdx < headers.length; hIdx++) {
+        var hKey = String(headers[hIdx] || '').trim().toLowerCase();
+        if (orderIdIdx === -1 && (hKey === 'order_id' || hKey === '訂單編號' || hKey === '單號')) orderIdIdx = hIdx;
+        if (statusIdx === -1 && (hKey === 'order_status' || hKey === '訂單狀態' || hKey === 'status' || hKey === '狀態')) statusIdx = hIdx;
+        if (productIdIdx === -1 && (hKey === 'product_id' || hKey === '商品編號' || hKey === '商品id')) productIdIdx = hIdx;
+      }
+      var nextStatus = data.order_status !== undefined ? data.order_status : (data.status || '');
       if (orderIdIdx !== -1 && statusIdx !== -1) {
         var values = orderSheet.getDataRange().getValues();
         for (var i = 1; i < values.length; i++) {
@@ -2323,7 +2441,7 @@ function doPost(e) {
             matchProduct = String(values[i][productIdIdx]).trim() === String(data.product_id).trim();
           }
           if (matchOrder && matchProduct) {
-            orderSheet.getRange(i+1, statusIdx + 1).setValue(data.status);
+            orderSheet.getRange(i + 1, statusIdx + 1).setValue(nextStatus);
           }
         }
       }
@@ -2641,6 +2759,10 @@ function doPost(e) {
       var qtyIdx = headers.indexOf('quantity');
       if (qtyIdx === -1) qtyIdx = headers.indexOf('數量');
 
+      var specIdx = headers.indexOf('specification');
+      if (specIdx === -1) specIdx = headers.indexOf('規格');
+      if (specIdx === -1) specIdx = headers.indexOf('商品規格');
+
       var targetOrderId = data && data.order_id ? String(data.order_id).trim() : '';
 
       var values = orderSheet.getDataRange().getValues();
@@ -2659,8 +2781,9 @@ function doPost(e) {
         var pid = productIdIdx !== -1 ? String(row[productIdIdx] || '').trim().toLowerCase() : '';
         var pname = productNameIdx !== -1 ? String(row[productNameIdx] || '').trim().toLowerCase() : '';
         var pqty = qtyIdx !== -1 ? (Number(row[qtyIdx]) || 0) : 0;
+        var pspec = specIdx !== -1 ? String(row[specIdx] || '').trim().toLowerCase() : '';
 
-        var fp = oid.toLowerCase() + ':::' + pid + ':::' + pname + ':::' + pqty;
+        var fp = oid.toLowerCase() + ':::' + pid + ':::' + pname + ':::' + pqty + ':::' + pspec;
 
         if (seenFingerprints[fp]) {
           // 重複行，記錄 1-based 列號
@@ -2992,12 +3115,28 @@ function doPost(e) {
     }
   }
 
-  return ContentService.createTextOutput(JSON.stringify({success: false, error: 'Unknown action: ' + (action || '')})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({success: false, error: 'Unknown action: ' + (action || '')})).setMimeType(ContentService.MimeType.JSON);
+  } catch (topErr) {
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      error: topErr && topErr.message ? topErr.message : String(topErr)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function doGet(e) {
-  var action = e.parameter.action;
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  try {
+    if (!isAuthorizedRequest(e)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        error: 'Unauthorized: API 金鑰驗證失敗，請確認存取金鑰設定'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
+    if (action === 'ping') {
+      return ContentService.createTextOutput(JSON.stringify({ success: true, version: 'v2.6' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
 
   // 0. 極速綜合數據整合接口 (一次性撈取所有品項、庫存、網路訂單、採購單，杜絕多次 HTTP 請求被 Google 免費帳戶並發限制)
   if (action === 'getAllData' || action === 'getCloudAssistantData') {
@@ -3342,6 +3481,14 @@ function doGet(e) {
     }
     var result = Object.values(poMap);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'Unknown GET action: ' + (action || '') })).setMimeType(ContentService.MimeType.JSON);
+  } catch (getErr) {
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      error: getErr && getErr.message ? getErr.message : String(getErr)
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 }`}
                 </pre>

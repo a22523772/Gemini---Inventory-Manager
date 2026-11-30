@@ -14,9 +14,11 @@ export default function BottomNav() {
 
   // Track and remember route changes per main sector
   useEffect(() => {
-    let sector: 'home' | 'products' | 'scan' | 'manage' | 'setup' | null = null;
+    let sector: 'home' | 'orders' | 'products' | 'scan' | 'manage' | 'setup' | null = null;
     if (location.pathname === '/') {
       sector = 'home';
+    } else if (location.pathname.startsWith('/orders')) {
+      sector = 'orders';
     } else if (location.pathname.startsWith('/products')) {
       sector = 'products';
     } else if (location.pathname.startsWith('/scan')) {

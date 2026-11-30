@@ -614,7 +614,7 @@ export const analyzeOnlineOrdersDuplication = (
   for (const lo of currentLocalOrders || []) {
     const oid = String(lo.order_id || '').trim();
     if (!oid) continue;
-    const fp = buildOrderItemFingerprint(lo.order_id, lo.product_id, lo.product_name, lo.quantity);
+    const fp = buildOrderItemFingerprint(lo.order_id, lo.product_id, lo.product_name, lo.quantity, lo.specification);
     localItemFingerprints.add(fp);
     const cleanOid = oid.toLowerCase();
     if (!localOrderItemsMap.has(cleanOid)) {
@@ -628,7 +628,7 @@ export const analyzeOnlineOrdersDuplication = (
   for (const t of transactions || []) {
     const toid = String(t.online_order_id || '').trim();
     if (!toid) continue;
-    const fp = buildOrderItemFingerprint(toid, t.product_id || '', t.product_name, t.quantity);
+    const fp = buildOrderItemFingerprint(toid, t.product_id || '', t.product_name, t.quantity, t.specification);
     shippedItemFingerprints.add(fp);
   }
 
@@ -657,10 +657,9 @@ export const analyzeOnlineOrdersDuplication = (
     const duplicateItemDescriptions: string[] = [];
 
     // Step A: Check duplicates within the spreadsheet itself
-    // A duplicate occurs ONLY if another row in the same order has the EXACT same product_id, product_name, and quantity!
-    // If items have different product_id or product_name or quantity, they are distinct valid items in a multi-item order!
+    // A duplicate occurs ONLY if another row in the same order has the EXACT same product_id, product_name, quantity, and specification!
     for (const it of items) {
-      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity);
+      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity, it.specification);
       if (seenItemFingerprintsInOrder.has(fp)) {
         isDuplicateInSheet = true;
         sheetDuplicateRowCount++;
@@ -675,14 +674,13 @@ export const analyzeOnlineOrdersDuplication = (
     }
 
     // Step B: Compare against existing local orders
-    // An order is considered "wasAlreadyInLocal" if local orders already contain this order AND all incoming items match existing local items
     const localFps = localOrderItemsMap.get(cleanOid) || [];
     const hasLocalOrder = localFps.length > 0;
     let allIncomingItemsMatchLocal = hasLocalOrder && items.length > 0;
     let hasAnyNewItemComparedToLocal = false;
 
     for (const it of items) {
-      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity);
+      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity, it.specification);
       if (!localItemFingerprints.has(fp)) {
         allIncomingItemsMatchLocal = false;
         hasAnyNewItemComparedToLocal = true;
@@ -692,10 +690,9 @@ export const analyzeOnlineOrdersDuplication = (
     const wasAlreadyInLocal = hasLocalOrder && allIncomingItemsMatchLocal;
 
     // Step C: Compare against shipped transactions
-    // Does any item in this order match a shipped transaction with identical order_id, product_id, product_name, and quantity?
     let wasAlreadyShipped = false;
     for (const it of items) {
-      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity);
+      const fp = buildOrderItemFingerprint(oid, it.product_id, it.product_name, it.quantity, it.specification);
       if (shippedItemFingerprints.has(fp)) {
         wasAlreadyShipped = true;
         duplicateItemDescriptions.push(`歷史已出貨商品：${it.product_name}${it.product_id ? ` (編號: ${it.product_id})` : ''} x ${it.quantity}`);
@@ -789,10 +786,236 @@ const PO_LOCAL_EDIT_PROTECTION_MS = 60_000;
 const recentlyEditedPOs = new Map<string, { po: PurchaseOrder; expiresAt: number; fallbackTriggered?: boolean }>();
 const recentlyDeletedPOIds = new Map<string, number>();
 
-const buildGasActionUrl = (baseUrl: string, action: string): string => {
-  const cleanUrl = (baseUrl || '').trim().replace(/\/+$/, '');
+export const normalizeGasApiUrl = (rawUrl?: string): string => {
+  let clean = String(rawUrl || '').trim().replace(/[\r\n\t]+/g, '');
+  if (!clean) return '';
+  clean = clean.replace(/\/+$/, '');
+  // Strip Google multi-account selector (/macros/u/0/s/ -> /macros/s/) which triggers CORS redirect failures
+  clean = clean.replace(/(https:\/\/script\.google\.com\/macros)\/u\/\d+\/(s\/)/i, '$1/$2');
+  clean = clean.replace(/(https:\/\/script\.google\.com\/a\/macros\/[^/]+\/)u\/\d+\/(s\/)/i, '$1$2');
+  return clean;
+};
+
+export const validateGasApiUrl = (rawUrl?: string): {
+  valid: boolean;
+  normalizedUrl: string;
+  error?: string;
+  warning?: string;
+} => {
+  const normalizedUrl = normalizeGasApiUrl(rawUrl);
+  if (!normalizedUrl) {
+    return { valid: false, normalizedUrl, error: '尚未設定 Google Apps Script 網址。' };
+  }
+  if (!/^https?:\/\//i.test(normalizedUrl)) {
+    return { valid: false, normalizedUrl, error: '網址格式無效，必須以 https:// 開頭。' };
+  }
+  if (/docs\.google\.com\/spreadsheets/i.test(normalizedUrl)) {
+    return {
+      valid: false,
+      normalizedUrl,
+      error: '您填寫的是 Google 試算表網址，而非 Apps Script Web App 網址（請從「擴充功能 > Apps Script > 部署」複製以 /exec 結尾的網址）。'
+    };
+  }
+  const pathWithoutQuery = normalizedUrl.split('?')[0];
+  if (/script\.google\.com/i.test(normalizedUrl) && /\/dev$/i.test(pathWithoutQuery)) {
+    return {
+      valid: false,
+      normalizedUrl,
+      error: '這是 Apps Script 測試網址 (/dev)，瀏覽器無法跨網域同步；請使用正式部署的 /exec 網址。'
+    };
+  }
+  if (/script\.google\.com/i.test(normalizedUrl) && !/\/exec$/i.test(pathWithoutQuery)) {
+    return {
+      valid: true,
+      normalizedUrl,
+      warning: 'Apps Script 正式部署網址通常應以 /exec 結尾，若連線失敗請重新檢查部署網址。'
+    };
+  }
+  return { valid: true, normalizedUrl };
+};
+
+const buildGasActionUrl = (baseUrl: string, action: string, overrideToken?: string): string => {
+  const cleanUrl = normalizeGasApiUrl(baseUrl);
   const sep = cleanUrl.includes('?') ? '&' : '?';
-  return `${cleanUrl}${sep}action=${action}`;
+  const storedToken = typeof useStore !== 'undefined' ? useStore.getState()?.gasApiToken : '';
+  const cleanToken = String(overrideToken !== undefined ? overrideToken : (storedToken || '')).trim();
+  const hasTokenParam = /[?&]token=/i.test(cleanUrl);
+  const tokenQuery = cleanToken && !hasTokenParam ? `&token=${encodeURIComponent(cleanToken)}` : '';
+  return `${cleanUrl}${sep}action=${encodeURIComponent(action)}${tokenQuery}`;
+};
+
+const gasFetch = async (
+  url: string,
+  init: RequestInit & { timeoutMs?: number } = {}
+): Promise<Response> => {
+  const { timeoutMs, ...fetchInit } = init;
+  if (timeoutMs && timeoutMs > 0 && typeof AbortController !== 'undefined') {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        mode: 'cors',
+        redirect: 'follow',
+        credentials: 'omit',
+        ...fetchInit,
+        signal: fetchInit.signal || controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return fetch(url, {
+    mode: 'cors',
+    redirect: 'follow',
+    credentials: 'omit',
+    ...fetchInit
+  });
+};
+
+const parseGasJsonText = (rawText: string): { parsed: any; isHtml: boolean } => {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) return { parsed: null, isHtml: false };
+  if (trimmed.startsWith('<')) return { parsed: null, isHtml: true };
+  try {
+    return { parsed: JSON.parse(trimmed), isHtml: false };
+  } catch {
+    return { parsed: null, isHtml: false };
+  }
+};
+
+const SYNC_ACTION_LABELS: Record<string, string> = {
+  batchStockIn: '批次到貨入庫',
+  stockIn: '單筆入庫',
+  stockOut: '商品出貨',
+  adjustStock: '庫存校正',
+  editPurchaseOrder: '採購單更新',
+  addPurchaseOrder: '建立採購單',
+  deletePurchaseOrder: '刪除採購單',
+  addProduct: '新增商品',
+  editProduct: '編輯商品',
+  deleteProduct: '刪除商品',
+  addVendor: '新增廠商',
+  editVendor: '編輯廠商',
+  deleteVendor: '刪除廠商',
+  batchShipment: '批次訂單出貨',
+  saveOnlineOrders: '儲存網路訂單',
+  updateOnlineOrder: '更新網路訂單狀態',
+  deleteOnlineOrder: '刪除網路訂單',
+  overwriteStock: '覆寫雲端庫存',
+  overwriteTransactions: '覆寫雲端交易紀錄',
+  overwritePurchaseOrders: '覆寫雲端採購單',
+  overwriteProducts: '覆寫雲端商品主檔',
+  overwriteVendors: '覆寫雲端廠商清單'
+};
+
+const probeGasEndpoint = async (rawUrl: string, overrideToken?: string): Promise<{
+  getOk: boolean;
+  postOk: boolean;
+  category: 'invalid_url' | 'offline' | 'unreachable_or_permission' | 'post_only_error' | 'ok';
+  detail: string;
+}> => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      getOk: false,
+      postOk: false,
+      category: 'offline',
+      detail: '目前裝置處於離線狀態。'
+    };
+  }
+  const validation = validateGasApiUrl(rawUrl);
+  if (!validation.valid) {
+    return {
+      getOk: false,
+      postOk: false,
+      category: 'invalid_url',
+      detail: validation.error || 'Apps Script 網址格式不正確。'
+    };
+  }
+
+  const targetUrl = validation.normalizedUrl;
+  let getOk = false;
+  try {
+    const getRes = await gasFetch(buildGasActionUrl(targetUrl, 'getVendors', overrideToken), { timeoutMs: 8000 });
+    const getText = await getRes.text();
+    const { parsed, isHtml } = parseGasJsonText(getText);
+    if (getRes.ok && !isHtml && parsed !== null) {
+      if (!Array.isArray(parsed) && parsed.success === false) {
+        return {
+          getOk: false,
+          postOk: false,
+          category: 'unreachable_or_permission',
+          detail: parsed.error || 'Apps Script 拒絕存取（請確認 API 存取金鑰是否正確）。'
+        };
+      }
+      getOk = true;
+    } else if (isHtml) {
+      return {
+        getOk: false,
+        postOk: false,
+        category: 'unreachable_or_permission',
+        detail: 'Apps Script 回傳了網頁/登入畫面而非 JSON，請確認部署權限「誰可以存取」已設為「所有人」。'
+      };
+    }
+  } catch {
+    return {
+      getOk: false,
+      postOk: false,
+      category: 'unreachable_or_permission',
+      detail: '無法連線至 Apps Script（CORS 被拒或網址無法存取），請確認部署權限「誰可以存取」為「所有人」且網址為 /exec 正式版本。'
+    };
+  }
+
+  if (!getOk) {
+    return {
+      getOk: false,
+      postOk: false,
+      category: 'unreachable_or_permission',
+      detail: '讀取測試未取得有效 JSON 回應。'
+    };
+  }
+
+  // Test POST connectivity with a read-only ping action
+  try {
+    const postRes = await gasFetch(buildGasActionUrl(targetUrl, 'ping', overrideToken), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({}),
+      timeoutMs: 8000
+    });
+    const postText = await postRes.text();
+    const { parsed, isHtml } = parseGasJsonText(postText);
+    if (postRes.ok && !isHtml && parsed !== null) {
+      if (parsed.success === false) {
+        return {
+          getOk: true,
+          postOk: false,
+          category: 'post_only_error',
+          detail: parsed.error || 'GET 讀取正常，但 POST 驗證失敗。'
+        };
+      }
+      return {
+        getOk: true,
+        postOk: true,
+        category: 'ok',
+        detail: 'GET 讀取與 POST 寫入皆可正常連線至 Apps Script。'
+      };
+    }
+    return {
+      getOk: true,
+      postOk: false,
+      category: 'post_only_error',
+      detail: isHtml
+        ? 'GET 讀取正常，但 POST 寫入時 Apps Script 發生錯誤回傳網頁。請至「後端代碼與文件」複製最新 v2.6 腳本重新部署。'
+        : 'GET 讀取正常，但 POST 回應格式異常。'
+    };
+  } catch {
+    return {
+      getOk: true,
+      postOk: false,
+      category: 'post_only_error',
+      detail: 'GET 讀取正常，但 POST 寫入連線失敗（請確認 Apps Script 腳本 doPost 已更新並重新部署新版本）。'
+    };
+  }
 };
 
 const parseIsoTimestamp = (value?: string): number => {
@@ -948,19 +1171,116 @@ const sanitizeProductsForCloud = (products: Product[]): Product[] =>
       created_at: String(p.created_at || '').trim()
     }));
 
+export interface PendingPurchaseOrderDraft {
+  vendor_id: string;
+  vendor_name: string;
+  sourceLabel?: string;
+  note?: string;
+  items: Array<{
+    product_id: string;
+    name: string;
+    specification: string;
+    ordered_quantity: number;
+    cost_price: number;
+    note?: string;
+  }>;
+}
+
+export const normalizeVendorThresholdsMap = (raw: any): Record<string, number> => {
+  const next: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return next;
+  Object.entries(raw).forEach(([k, v]) => {
+    const cleanKey = String(k || '').trim();
+    const num = Number(v);
+    if (cleanKey && Number.isFinite(num) && num > 0) {
+      next[cleanKey] = num;
+    }
+  });
+  return next;
+};
+
+export const resolveVendorThreshold = (
+  vendorOrKey: Partial<Vendor> | string | undefined,
+  thresholdsMap: Record<string, number> = {},
+  vendorsList?: Vendor[]
+): number | undefined => {
+  if (!vendorOrKey) return undefined;
+
+  if (typeof vendorOrKey === 'string') {
+    const rawKey = vendorOrKey.trim();
+    if (!rawKey) return undefined;
+    const lowerKey = rawKey.toLowerCase();
+    const direct = thresholdsMap[rawKey] ?? thresholdsMap[lowerKey];
+    if (direct !== undefined && Number.isFinite(Number(direct)) && Number(direct) > 0) {
+      return Number(direct);
+    }
+    if (vendorsList && vendorsList.length > 0) {
+      const matched = vendorsList.find(v => {
+        const vid = String(v.vendor_id || '').trim().toLowerCase();
+        const vname = String(v.vendor_name || v.name || '').trim().toLowerCase();
+        return vid === lowerKey || vname === lowerKey;
+      });
+      if (matched) {
+        return resolveVendorThreshold(matched, thresholdsMap);
+      }
+    }
+    return undefined;
+  }
+
+  const directVal = Number(vendorOrKey.free_shipping_threshold);
+  if (Number.isFinite(directVal) && directVal > 0) {
+    return directVal;
+  }
+  const vid = String(vendorOrKey.vendor_id || '').trim();
+  const vname = String(vendorOrKey.vendor_name || vendorOrKey.name || '').trim();
+  const candidates = [vid, vid.toLowerCase(), vname, vname.toLowerCase()].filter(Boolean);
+  for (const key of candidates) {
+    const val = Number(thresholdsMap[key]);
+    if (Number.isFinite(val) && val > 0) {
+      return val;
+    }
+  }
+  return undefined;
+};
+
+const mergeVendorsWithThresholds = (
+  vendorsList: Vendor[],
+  existingMap: Record<string, number>
+): { vendors: Vendor[]; thresholdsMap: Record<string, number> } => {
+  const nextMap = normalizeVendorThresholdsMap(existingMap);
+  const nextVendors = (vendorsList || []).map(v => {
+    const remoteNum = Number(v.free_shipping_threshold);
+    const vid = String(v.vendor_id || '').trim();
+    const vname = String(v.vendor_name || v.name || '').trim();
+    if (Number.isFinite(remoteNum) && remoteNum > 0) {
+      if (vid) nextMap[vid] = remoteNum;
+      if (vname) nextMap[vname.toLowerCase()] = remoteNum;
+      return { ...v, free_shipping_threshold: remoteNum };
+    }
+    const fallbackNum = resolveVendorThreshold(v, nextMap);
+    return {
+      ...v,
+      free_shipping_threshold: fallbackNum
+    };
+  });
+  return { vendors: nextVendors, thresholdsMap: nextMap };
+};
+
 const sanitizeVendorsForCloud = (vendors: Vendor[]): Vendor[] =>
   (vendors || [])
     .filter(v => v && (v.vendor_id || v.vendor_name || v.name))
     .map(v => {
       const vId = String(v.vendor_id || v.vendor_name || v.name || '').trim();
       const vName = String(v.vendor_name || v.name || vId).trim();
+      const thresholdNum = Number(v.free_shipping_threshold);
       return {
         ...v,
         vendor_id: vId,
         vendor_name: vName,
         name: vName,
         contact: String(v.contact || '').trim(),
-        phone: String(v.phone || '').trim()
+        phone: String(v.phone || '').trim(),
+        free_shipping_threshold: Number.isFinite(thresholdNum) && thresholdNum > 0 ? thresholdNum : undefined
       };
     });
 
@@ -972,6 +1292,7 @@ export interface FullSiteBackup {
   settings: {
     lowStockAlertEnabled: boolean;
     expiryThreshold: number;
+    vendorFreeShippingThresholds?: Record<string, number>;
   };
   data: {
     products: Product[];
@@ -1033,7 +1354,8 @@ export const validateFullBackupPayload = (raw: any): {
     operator: String(raw.operator || 'admin'),
     settings: {
       lowStockAlertEnabled: raw.settings?.lowStockAlertEnabled !== undefined ? Boolean(raw.settings.lowStockAlertEnabled) : true,
-      expiryThreshold: Number(raw.settings?.expiryThreshold) || 30
+      expiryThreshold: Number(raw.settings?.expiryThreshold) || 30,
+      vendorFreeShippingThresholds: normalizeVendorThresholdsMap(raw.settings?.vendorFreeShippingThresholds)
     },
     data: {
       products,
@@ -2041,12 +2363,21 @@ interface AppState {
   purchaseOrders: PurchaseOrder[];
   syncQueue: SyncItem[];
   gasApiUrl: string;
+  gasApiToken: string;
   operator: string;
   isLoading: boolean;
   isSyncing: boolean;
   error: string | null;
   loadInitialData: () => Promise<void>;
   setGasApiUrl: (url: string) => Promise<void>;
+  setGasApiToken: (token: string) => Promise<void>;
+  testGasConnection: (overrideUrl?: string, overrideToken?: string) => Promise<{
+    ok: boolean;
+    getOk: boolean;
+    postOk: boolean;
+    message: string;
+    normalizedUrl: string;
+  }>;
   setOperator: (op: string) => Promise<void>;
   enqueueAction: (action: SyncItem['action'], payload: any) => Promise<void>;
   syncData: () => Promise<void>;
@@ -2089,6 +2420,26 @@ interface AppState {
   updateOnlineOrderItemSpecification: (orderId: string, itemIdx: number, newSpec: string) => Promise<void>;
   updateOnlineOrderItemProductId: (orderId: string, itemIdx: number, newProductId: string) => Promise<boolean>;
   fixAllInvalidProductIds: () => Promise<number>;
+  saveOnlineOrders: (
+    orders: Array<{
+      order_id: string;
+      platform: string;
+      customer_name: string;
+      shipping_deadline?: string;
+      order_status?: string;
+      created_at?: string;
+      shipping_method?: string;
+      price?: number;
+      items: Array<{
+        product_id: string;
+        product_name: string;
+        specification?: string;
+        quantity: number;
+        price?: number;
+      }>;
+    }>,
+    options?: { overwrite?: boolean }
+  ) => Promise<{ success: boolean; savedCount: number; skippedCount: number; syncedToCloud: boolean; queuedOffline: boolean }>;
   deleteOnlineOrder: (orderId: string) => Promise<boolean>;
   deduplicateOnlineOrders: (targetOrderId?: string) => Promise<{ success: boolean; removedRowCount: number; affectedOrderCount: number }>;
   addProduct: (product: Omit<Product, 'created_at'>, isManual?: boolean) => Promise<void>;
@@ -2119,6 +2470,11 @@ interface AppState {
   setLowStockAlertEnabled: (enabled: boolean) => Promise<void>;
   expiryThreshold: number;
   setExpiryThreshold: (days: number) => Promise<void>;
+  vendorFreeShippingThresholds: Record<string, number>;
+  setVendorFreeShippingThreshold: (vendorKey: string, threshold: number | undefined, vendorNameFallback?: string) => Promise<void>;
+  pendingPurchaseOrderDraft: PendingPurchaseOrderDraft | null;
+  setPendingPurchaseOrderDraft: (draft: PendingPurchaseOrderDraft | null) => void;
+  clearPendingPurchaseOrderDraft: () => void;
 
   // Page Preserving States
   productsPageState: {
@@ -2127,7 +2483,7 @@ interface AppState {
     filterCategory: string;
     filterVendor: string;
     filterDiscontinued: 'all' | 'active' | 'out_of_stock' | 'discontinued' | 'paused';
-    activeTab: 'cards' | 'restock';
+    activeTab: 'list' | 'compact' | 'replenishment';
     sortOrder: string;
     showFilters: boolean;
   };
@@ -2161,12 +2517,13 @@ interface AppState {
   // Route Memory
   lastPaths: {
     home: string;
+    orders: string;
     products: string;
     scan: string;
     manage: string;
     setup: string;
   };
-  setLastPath: (key: 'home' | 'products' | 'scan' | 'manage' | 'setup', path: string) => void;
+  setLastPath: (key: 'home' | 'orders' | 'products' | 'scan' | 'manage' | 'setup', path: string) => void;
   orderFetchSummary: OrderFetchSummary | null;
   clearOrderFetchSummary: () => void;
 }
@@ -2184,6 +2541,7 @@ export const useStore = create<AppState>((set, get) => ({
   purchaseOrders: [],
   syncQueue: [],
   gasApiUrl: '',
+  gasApiToken: '',
   operator: 'staff',
   isLoading: false,
   isSyncing: false,
@@ -2193,6 +2551,10 @@ export const useStore = create<AppState>((set, get) => ({
   toastMessage: null,
   lowStockAlertEnabled: true,
   expiryThreshold: 30,
+  vendorFreeShippingThresholds: {},
+  pendingPurchaseOrderDraft: null,
+  setPendingPurchaseOrderDraft: (draft) => set({ pendingPurchaseOrderDraft: draft }),
+  clearPendingPurchaseOrderDraft: () => set({ pendingPurchaseOrderDraft: null }),
 
   // Page Preserving States
   productsPageState: {
@@ -2201,7 +2563,7 @@ export const useStore = create<AppState>((set, get) => ({
     filterCategory: '',
     filterVendor: '',
     filterDiscontinued: 'all',
-    activeTab: 'cards',
+    activeTab: 'list',
     sortOrder: 'name_asc',
     showFilters: false
   },
@@ -2242,6 +2604,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   lastPaths: {
     home: '/',
+    orders: '/orders',
     products: '/products',
     scan: '/scan',
     manage: '/manage?type=stock_in',
@@ -2261,6 +2624,71 @@ export const useStore = create<AppState>((set, get) => ({
     set({ expiryThreshold: days });
   },
 
+  setVendorFreeShippingThreshold: async (vendorKey: string, threshold: number | undefined, vendorNameFallback?: string) => {
+    const cleanKey = String(vendorKey || '').trim();
+    const cleanFallback = String(vendorNameFallback || '').trim();
+    if (!cleanKey && !cleanFallback) return;
+
+    const numVal = Number(threshold);
+    const validThreshold = Number.isFinite(numVal) && numVal > 0 ? Math.round(numVal) : undefined;
+
+    const state = get();
+    const nextMap = { ...state.vendorFreeShippingThresholds };
+
+    const matchedVendor = state.vendors.find(v => {
+      const vid = String(v.vendor_id || '').trim().toLowerCase();
+      const vname = String(v.vendor_name || v.name || '').trim().toLowerCase();
+      return (
+        (cleanKey && (vid === cleanKey.toLowerCase() || vname === cleanKey.toLowerCase())) ||
+        (cleanFallback && (vid === cleanFallback.toLowerCase() || vname === cleanFallback.toLowerCase()))
+      );
+    });
+
+    const keysToUpdate = Array.from(
+      new Set(
+        [
+          cleanKey,
+          cleanKey.toLowerCase(),
+          cleanFallback,
+          cleanFallback.toLowerCase(),
+          matchedVendor?.vendor_id,
+          matchedVendor?.vendor_id?.toLowerCase(),
+          matchedVendor?.vendor_name,
+          matchedVendor?.vendor_name?.toLowerCase(),
+          matchedVendor?.name,
+          matchedVendor?.name?.toLowerCase()
+        ]
+          .map(k => String(k || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    if (validThreshold !== undefined) {
+      keysToUpdate.forEach(k => {
+        nextMap[k] = validThreshold;
+      });
+    } else {
+      keysToUpdate.forEach(k => {
+        delete nextMap[k];
+      });
+    }
+
+    await dbSettings.setItem('vendorFreeShippingThresholds', nextMap);
+    set({ vendorFreeShippingThresholds: nextMap });
+
+    if (matchedVendor) {
+      const updatedVendor: Vendor = {
+        ...matchedVendor,
+        free_shipping_threshold: validThreshold
+      };
+      await dbVendors.setItem(updatedVendor.vendor_id, updatedVendor);
+      set(s => ({
+        vendors: s.vendors.map(v => (v.vendor_id === updatedVendor.vendor_id ? updatedVendor : v))
+      }));
+      await get().enqueueAction('editVendor', updatedVendor);
+    }
+  },
+
   showToast: (msg: string) => {
     set({ toastMessage: msg });
     setTimeout(() => {
@@ -2271,10 +2699,18 @@ export const useStore = create<AppState>((set, get) => ({
   loadInitialData: async () => {
     set({ isLoading: true });
     try {
-      const url = await dbSettings.getItem<string>('gasApiUrl') || '';
+      const rawStoredUrl = await dbSettings.getItem<string>('gasApiUrl') || '';
+      const url = normalizeGasApiUrl(rawStoredUrl);
+      if (url && url !== rawStoredUrl) {
+        await dbSettings.setItem('gasApiUrl', url);
+      }
+      const savedToken = String((await dbSettings.getItem<string>('gasApiToken')) || '').trim();
       const op = await dbSettings.getItem<string>('operator') || 'staff';
       const lowStockAlert = await dbSettings.getItem<boolean>('lowStockAlertEnabled');
       const threshold = await dbSettings.getItem<number>('expiryThreshold') || 30;
+      const savedVendorThresholds = normalizeVendorThresholdsMap(
+        await dbSettings.getItem<Record<string, number>>('vendorFreeShippingThresholds')
+      );
       
       const legacyStuckCleanupDone = await dbSettings.getItem<boolean>('cleaned_legacy_stuck_sync_queue_v2');
       if (!legacyStuckCleanupDone) {
@@ -2290,11 +2726,13 @@ export const useStore = create<AppState>((set, get) => ({
       }
 
       set({ 
-        gasApiUrl: url, 
+        gasApiUrl: url,
+        gasApiToken: savedToken,
         operator: op, 
         syncQueue: q.sort((a,b) => a.timestamp.localeCompare(b.timestamp)),
         lowStockAlertEnabled: lowStockAlert === null ? true : lowStockAlert,
-        expiryThreshold: threshold
+        expiryThreshold: threshold,
+        vendorFreeShippingThresholds: savedVendorThresholds
       });
 
       // Load products and stock from cache in fast concurrent batches
@@ -2385,10 +2823,19 @@ export const useStore = create<AppState>((set, get) => ({
         }
       }
 
+      const { vendors: mergedVendors, thresholdsMap: mergedThresholds } = mergeVendorsWithThresholds(
+        vList,
+        savedVendorThresholds
+      );
+      if (Object.keys(mergedThresholds).length !== Object.keys(savedVendorThresholds).length) {
+        await dbSettings.setItem('vendorFreeShippingThresholds', mergedThresholds);
+      }
+
       set({ 
         products: pList, 
         stock: sList, 
-        vendors: vList, 
+        vendors: mergedVendors, 
+        vendorFreeShippingThresholds: mergedThresholds,
         transactions: dedupedTList.sort((a, b) => getTxTimestamp(b.date) - getTxTimestamp(a.date)),
         onlineOrders: oList,
         purchaseOrders: poList
@@ -2400,9 +2847,39 @@ export const useStore = create<AppState>((set, get) => ({
     }
   },
 
-  setGasApiUrl: async (url) => {
-    await dbSettings.setItem('gasApiUrl', url);
-    set({ gasApiUrl: url });
+  setGasApiUrl: async (rawUrl) => {
+    const normalized = normalizeGasApiUrl(rawUrl);
+    await dbSettings.setItem('gasApiUrl', normalized);
+    set({ gasApiUrl: normalized, error: null });
+  },
+
+  setGasApiToken: async (rawToken) => {
+    const clean = String(rawToken || '').trim();
+    await dbSettings.setItem('gasApiToken', clean);
+    set({ gasApiToken: clean, error: null });
+  },
+
+  testGasConnection: async (overrideUrl, overrideToken) => {
+    const targetRaw = overrideUrl !== undefined ? overrideUrl : get().gasApiUrl;
+    const tokenToUse = overrideToken !== undefined ? overrideToken : get().gasApiToken;
+    const validation = validateGasApiUrl(targetRaw);
+    if (!validation.valid) {
+      return {
+        ok: false,
+        getOk: false,
+        postOk: false,
+        message: validation.error || 'Apps Script 網址格式無效',
+        normalizedUrl: validation.normalizedUrl
+      };
+    }
+    const probe = await probeGasEndpoint(validation.normalizedUrl, tokenToUse);
+    return {
+      ok: probe.getOk && probe.postOk,
+      getOk: probe.getOk,
+      postOk: probe.postOk,
+      message: probe.detail,
+      normalizedUrl: validation.normalizedUrl
+    };
   },
 
   setOperator: async (op) => {
@@ -2940,7 +3417,24 @@ export const useStore = create<AppState>((set, get) => ({
 
   syncData: async () => {
     const { gasApiUrl, isSyncing } = get();
-    if (!gasApiUrl || isSyncing) return;
+    const rawUrl = (gasApiUrl || '').trim();
+    if (!rawUrl || isSyncing) return;
+
+    const urlValidation = validateGasApiUrl(rawUrl);
+    if (!urlValidation.valid) {
+      set({ error: urlValidation.error || 'Google Apps Script 網址無效，請檢查設定。' });
+      return;
+    }
+    const cleanApiUrl = urlValidation.normalizedUrl;
+    if (cleanApiUrl !== gasApiUrl) {
+      await dbSettings.setItem('gasApiUrl', cleanApiUrl);
+      set({ gasApiUrl: cleanApiUrl });
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      set({ error: '目前處於離線狀態，資料已暫存本機，恢復連線後將自動同步。' });
+      return;
+    }
 
     set({ isSyncing: true, isLoading: true, error: null });
     
@@ -2949,25 +3443,29 @@ export const useStore = create<AppState>((set, get) => ({
     // Loop until queue is empty or an error occurs
     while (get().syncQueue.length > 0 && !hasError) {
       const item = get().syncQueue[0]; // Process one by one
+      const actionLabel = SYNC_ACTION_LABELS[item.action] || item.action;
 
       try {
         // Special Handling for batchStockIn: try batch first, auto-unroll into stockIn if GAS returns error or 500
         if (item.action === 'batchStockIn') {
           let batchSuccess = false;
+          let batchNetworkFailed = false;
           try {
-            const res = await fetch(`${gasApiUrl}?action=batchStockIn`, {
+            const res = await gasFetch(buildGasActionUrl(cleanApiUrl, 'batchStockIn'), {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify(item.payload)
             });
             if (res.ok) {
-              const resJson = await res.json().catch(() => null);
-              if (resJson && resJson.success === true) {
+              const resText = await res.text();
+              const { parsed: resJson, isHtml } = parseGasJsonText(resText);
+              if (!isHtml && resJson && resJson.success === true) {
                 batchSuccess = true;
               }
             }
           } catch (batchErr) {
-            console.warn("batchStockIn not supported on current GAS deployment, falling back to individual stockIn:", batchErr);
+            batchNetworkFailed = true;
+            console.warn("batchStockIn request failed, checking fallback/connectivity:", batchErr);
           }
 
           if (batchSuccess) {
@@ -2975,6 +3473,14 @@ export const useStore = create<AppState>((set, get) => ({
             set((state) => ({ syncQueue: state.syncQueue.filter(q => q.id !== item.id) }));
             continue;
           } else {
+            if (batchNetworkFailed) {
+              const probe = await probeGasEndpoint(cleanApiUrl);
+              if (!probe.getOk) {
+                set({ error: `${probe.detail}（卡住項目：${actionLabel}，共 ${get().syncQueue.length} 筆待同步）` });
+                hasError = true;
+                continue;
+              }
+            }
             // Older GAS script does not support batchStockIn: decompose into standard stockIn actions
             const subItems = Array.isArray(item.payload?.items) ? item.payload.items : [];
             await dbSyncQueue.removeItem(item.id);
@@ -3010,7 +3516,7 @@ export const useStore = create<AppState>((set, get) => ({
             const payloadToSend = item.action === 'deletePurchaseOrder'
               ? item.payload
               : sanitizeSinglePOForCloud(item.payload as PurchaseOrder, get().products);
-            const res = await fetch(buildGasActionUrl(gasApiUrl, item.action), {
+            const res = await gasFetch(buildGasActionUrl(cleanApiUrl, item.action), {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify(payloadToSend)
@@ -3018,28 +3524,29 @@ export const useStore = create<AppState>((set, get) => ({
 
             if (res.ok) {
               const resText = await res.text();
-              try {
-                const resJson = JSON.parse(resText);
-                if (resJson && resJson.success === true) {
-                  poSyncSuccess = true;
-                } else {
-                  poErrorMsg = resJson?.error || '伺服器未回傳成功確認';
-                }
-              } catch {
-                poErrorMsg = '採購單同步回應非 JSON 格式';
+              const { parsed: resJson, isHtml } = parseGasJsonText(resText);
+              if (isHtml) {
+                poErrorMsg = 'Apps Script 回傳了登入/錯誤網頁而非 JSON（請確認部署權限為「所有人」或更新腳本）';
+              } else if (resJson && resJson.success === true) {
+                poSyncSuccess = true;
+              } else {
+                poErrorMsg = resJson?.error || '伺服器未回傳成功確認';
               }
             } else {
               poErrorMsg = `HTTP ${res.status}`;
             }
           } catch (poErr: any) {
-            poErrorMsg = poErr?.message || '網路請求異常';
+            const probe = await probeGasEndpoint(cleanApiUrl);
+            poErrorMsg = probe.getOk
+              ? `「${actionLabel}」寫入遭拒或腳本發生錯誤（請更新 GAS v2.6 腳本）`
+              : probe.detail;
           }
 
           if (poSyncSuccess) {
             await dbSyncQueue.removeItem(item.id);
             set((state) => ({ syncQueue: state.syncQueue.filter(q => q.id !== item.id) }));
           } else {
-            set({ error: `同步失敗： ${item.action} (${poErrorMsg})。為保護試算表資料安全，已停止佇列並保留該筆待重試。` });
+            set({ error: `同步失敗： ${actionLabel} (${poErrorMsg})。為保護試算表資料安全，已停止佇列並保留該筆待重試。` });
             hasError = true;
           }
           continue;
@@ -3066,7 +3573,7 @@ export const useStore = create<AppState>((set, get) => ({
             bodyPayload = sanitizeVendorsForCloud(get().vendors);
           }
 
-          const ovRes = await fetch(buildGasActionUrl(gasApiUrl, item.action), {
+          const ovRes = await gasFetch(buildGasActionUrl(cleanApiUrl, item.action), {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(bodyPayload)
@@ -3074,26 +3581,50 @@ export const useStore = create<AppState>((set, get) => ({
 
           if (ovRes.ok) {
             const ovText = await ovRes.text();
-            let ovJson: any = null;
-            try {
-              ovJson = JSON.parse(ovText);
-            } catch {}
-            if (ovJson && ovJson.success === true) {
+            const { parsed: ovJson, isHtml } = parseGasJsonText(ovText);
+            if (!isHtml && ovJson && ovJson.success === true) {
               await dbSyncQueue.removeItem(item.id);
               set((state) => ({ syncQueue: state.syncQueue.filter(q => q.id !== item.id) }));
             } else {
-              set({ error: `同步失敗： ${item.action} (${ovJson?.error || '伺服器未回傳成功確認'})` });
+              set({ error: `同步失敗： ${actionLabel} (${isHtml ? '回傳網頁非 JSON' : (ovJson?.error || '伺服器未回傳成功確認')})` });
               hasError = true;
             }
           } else {
-            set({ error: `同步失敗： ${item.action} (HTTP ${ovRes.status})` });
+            set({ error: `同步失敗： ${actionLabel} (HTTP ${ovRes.status})` });
             hasError = true;
           }
           continue;
         }
 
-        // Standard actions (stockIn, editProduct, etc.)
-        const res = await fetch(buildGasActionUrl(gasApiUrl, item.action), {
+        // Online orders batch save action
+        if (item.action === 'saveOnlineOrders') {
+          const res = await gasFetch(buildGasActionUrl(cleanApiUrl, 'saveOnlineOrders'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item.payload)
+          });
+          if (res.ok) {
+            const resText = await res.text();
+            const { parsed: resJson, isHtml } = parseGasJsonText(resText);
+            if (isHtml) {
+              set({ error: `同步失敗： ${actionLabel}（Apps Script 回傳網頁而非 JSON，請確認部署權限與腳本版本）` });
+              hasError = true;
+            } else if (resJson && resJson.success === false) {
+              set({ error: `同步失敗： ${actionLabel} (${resJson.error || ''})` });
+              hasError = true;
+            } else {
+              await dbSyncQueue.removeItem(item.id);
+              set((state) => ({ syncQueue: state.syncQueue.filter(q => q.id !== item.id) }));
+            }
+          } else {
+            set({ error: `同步失敗： ${actionLabel} (HTTP ${res.status})` });
+            hasError = true;
+          }
+          continue;
+        }
+
+        // Standard actions (stockIn, editProduct, editVendor, stockOut, adjustStock, etc.)
+        const res = await gasFetch(buildGasActionUrl(cleanApiUrl, item.action), {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(item.payload)
@@ -3101,25 +3632,34 @@ export const useStore = create<AppState>((set, get) => ({
         
         if (res.ok) {
           const resText = await res.text();
-          let resJson: any = null;
-          try {
-            resJson = JSON.parse(resText);
-          } catch {}
+          const { parsed: resJson, isHtml } = parseGasJsonText(resText);
 
-          if (resJson && resJson.success === false) {
-            set({ error: `同步失敗： ${item.action} (${resJson.error || ''})` });
+          if (isHtml) {
+            set({ error: `同步失敗： ${actionLabel}（Apps Script 回傳網頁而非 JSON，請確認部署權限為「所有人」並更新 v2.6 腳本）` });
+            hasError = true;
+          } else if (resJson && resJson.success === false) {
+            set({ error: `同步失敗： ${actionLabel} (${resJson.error || ''})` });
             hasError = true;
           } else {
             await dbSyncQueue.removeItem(item.id);
             set((state) => ({ syncQueue: state.syncQueue.filter(q => q.id !== item.id) }));
           }
         } else {
-          set({ error: `同步失敗： ${item.action}` });
+          set({ error: `同步失敗： ${actionLabel} (HTTP ${res.status})` });
           hasError = true;
         }
       } catch (e: any) {
-        console.error("Sync error:", e);
-        set({ error: '同步遇到網路異常，將於稍後重試。' });
+        console.warn(`Sync network warning on [${item.action}] (queued for retry):`, e);
+        const probe = await probeGasEndpoint(cleanApiUrl);
+        if (probe.category === 'ok' || probe.category === 'post_only_error') {
+          set({
+            error: `雲端可連線，但「${actionLabel}」寫入失敗（GAS 腳本可能尚未更新至 v2.6 或執行時發生例外）。請至「後端代碼與文件」更新腳本，或於下方明細單獨移除此筆。`
+          });
+        } else {
+          set({
+            error: `${probe.detail}（卡住項目：${actionLabel}，項目已保留於待重試佇列）`
+          });
+        }
         hasError = true;
       }
     }
@@ -3138,18 +3678,16 @@ export const useStore = create<AppState>((set, get) => ({
 
   fetchRemoteData: async () => {
     const { gasApiUrl } = get();
-    if (!gasApiUrl || !gasApiUrl.trim() || !gasApiUrl.trim().startsWith('http')) return;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) return;
 
-    const cleanUrl = gasApiUrl.trim().replace(/\/+$/, '');
-    const buildUrl = (action: string) => {
-      const sep = cleanUrl.includes('?') ? '&' : '?';
-      return `${cleanUrl}${sep}action=${action}`;
-    };
+    const cleanUrl = validation.normalizedUrl;
+    const buildUrl = (action: string) => buildGasActionUrl(cleanUrl, action);
 
     set({ isLoading: true });
     try {
       // Products
-      const rP = await fetch(buildUrl('getProducts'));
+      const rP = await gasFetch(buildUrl('getProducts'));
       if (rP.ok) {
         const dP = await rP.json();
         
@@ -3277,7 +3815,7 @@ export const useStore = create<AppState>((set, get) => ({
 
       // Stock
       const hasPendingOverwriteStock = (get().syncQueue || []).some(q => q.action === 'overwriteStock');
-      const rS = hasPendingOverwriteStock ? null : await fetch(`${cleanUrl}?action=getStock`);
+      const rS = hasPendingOverwriteStock ? null : await gasFetch(buildUrl('getStock'));
       if (rS && rS.ok) {
         const dS = await rS.json();
         let validS: Stock[] = (dS || []).map((item: any) => normalizeKeys(item))
@@ -3380,7 +3918,7 @@ export const useStore = create<AppState>((set, get) => ({
       }
 
       // Vendors
-      const rV = await fetch(`${cleanUrl}?action=getVendors`);
+      const rV = await gasFetch(buildUrl('getVendors'));
       if (rV.ok) {
         const dV = await rV.json();
         const validV = (dV || []).map((item: any) => normalizeKeys(item))
@@ -3388,6 +3926,7 @@ export const useStore = create<AppState>((set, get) => ({
           .map((v: any) => {
             const vId = String(v.vendor_id || v.vendor_name || v.name || '').trim();
             const vName = String(v.vendor_name || v.name || v.vendor_id || '').trim();
+            const remoteThreshold = Number(v.free_shipping_threshold);
             return {
               ...v,
               vendor_id: vId,
@@ -3398,20 +3937,26 @@ export const useStore = create<AppState>((set, get) => ({
               address: String(v.address || '').trim(),
               note: String(v.note || '').trim(),
               tax_id: String(v.tax_id || '').trim(),
+              free_shipping_threshold: Number.isFinite(remoteThreshold) && remoteThreshold > 0 ? remoteThreshold : undefined
             };
           })
           .filter((v: any) => v.vendor_id && v.vendor_name);
+        const { vendors: mergedV, thresholdsMap: nextThresholds } = mergeVendorsWithThresholds(
+          validV,
+          get().vendorFreeShippingThresholds
+        );
+        await dbSettings.setItem('vendorFreeShippingThresholds', nextThresholds);
         await dbVendors.clear();
-        for (const v of validV) {
+        for (const v of mergedV) {
           await dbVendors.setItem(v.vendor_id, v);
         }
-        set({ vendors: validV });
+        set({ vendors: mergedV, vendorFreeShippingThresholds: nextThresholds });
       }
 
       // Transactions
       let validT: any[] = [];
       const hasPendingOverwriteTx = (get().syncQueue || []).some(q => q.action === 'overwriteTransactions');
-      const rT = hasPendingOverwriteTx ? null : await fetch(`${cleanUrl}?action=getTransactions`);
+      const rT = hasPendingOverwriteTx ? null : await gasFetch(buildUrl('getTransactions'));
       if (rT && rT.ok) {
         const dT = await rT.json();
         const currentProds = get().products;
@@ -3517,7 +4062,7 @@ export const useStore = create<AppState>((set, get) => ({
 
       // Online Orders
       try {
-        const rO = await fetch(`${cleanUrl}?action=getOnlineOrders`);
+        const rO = await gasFetch(buildUrl('getOnlineOrders'));
         if (rO.ok) {
           const dO = await rO.json();
           const currentProducts = get().products;
@@ -3548,7 +4093,7 @@ export const useStore = create<AppState>((set, get) => ({
 
       // Purchase Orders (NO automatic overwritePurchaseOrders fallback — detect divergence and warn explicitly)
       try {
-        const rPO = await fetch(buildUrl('getPurchaseOrders'));
+        const rPO = await gasFetch(buildUrl('getPurchaseOrders'));
         if (rPO.ok) {
           const dPO = await rPO.json();
           if (Array.isArray(dPO)) {
@@ -3592,13 +4137,14 @@ export const useStore = create<AppState>((set, get) => ({
 
   fetchOnlineOrders: async () => {
     const { gasApiUrl, showToast, onlineOrders: currentOrders, transactions } = get();
-    if (!gasApiUrl) {
-      showToast("❌ 請先至設定頁面設定 Google Apps Script 網址！");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `❌ ${validation.error}` : "❌ 請先至設定頁面設定 Google Apps Script 網址！");
       return;
     }
     set({ isLoading: true });
     try {
-      const rO = await fetch(`${gasApiUrl}?action=getOnlineOrders`);
+      const rO = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getOnlineOrders'));
       if (rO.ok) {
         const dO = await rO.json();
         const currentProducts = get().products;
@@ -3636,7 +4182,7 @@ export const useStore = create<AppState>((set, get) => ({
         throw new Error(`狀態碼: ${rO.status}`);
       }
     } catch (e: any) {
-      console.error("fetchOnlineOrders error:", e);
+      console.warn("fetchOnlineOrders error:", e);
       showToast(`❌ 讀取網路訂單失敗: ${e.message}`);
     } finally {
       set({ isLoading: false });
@@ -3645,8 +4191,9 @@ export const useStore = create<AppState>((set, get) => ({
 
   refreshProducts: async () => {
     const { gasApiUrl, showToast } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      showToast("ℹ️ 尚未設定 Google Apps Script 網址");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `ℹ️ ${validation.error}` : "ℹ️ 尚未設定 Google Apps Script 網址");
       return false;
     }
     if ((get().syncQueue || []).some(q => q.action === 'overwriteProducts')) {
@@ -3655,8 +4202,7 @@ export const useStore = create<AppState>((set, get) => ({
     }
     set({ isLoading: true });
     try {
-      const cleanUrl = gasApiUrl.trim();
-      const rP = await fetch(`${cleanUrl}?action=getProducts`);
+      const rP = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getProducts'));
       if (!rP.ok) throw new Error(`HTTP ${rP.status}`);
       const dP = await rP.json();
       const normalizedList = (dP || []).map((item: any) => normalizeKeys(item));
@@ -3768,7 +4314,7 @@ export const useStore = create<AppState>((set, get) => ({
       showToast(`✅ 商品資料庫已重新整理！(共 ${normalizedProducts.length} 筆商品)`);
       return true;
     } catch (e: any) {
-      console.error("refreshProducts error:", e);
+      console.warn("refreshProducts error:", e);
       showToast(`❌ 重新整理商品失敗: ${e.message}`);
       return false;
     } finally {
@@ -3778,8 +4324,9 @@ export const useStore = create<AppState>((set, get) => ({
 
   refreshStock: async () => {
     const { gasApiUrl, showToast } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      showToast("ℹ️ 尚未設定 Google Apps Script 網址");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `ℹ️ ${validation.error}` : "ℹ️ 尚未設定 Google Apps Script 網址");
       return false;
     }
     if ((get().syncQueue || []).some(q => q.action === 'overwriteStock')) {
@@ -3788,8 +4335,7 @@ export const useStore = create<AppState>((set, get) => ({
     }
     set({ isLoading: true });
     try {
-      const cleanUrl = gasApiUrl.trim();
-      const rS = await fetch(`${cleanUrl}?action=getStock`);
+      const rS = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getStock'));
       if (!rS.ok) throw new Error(`HTTP ${rS.status}`);
       const dS = await rS.json();
       let validS: Stock[] = (dS || []).map((item: any) => normalizeKeys(item))
@@ -3890,7 +4436,7 @@ export const useStore = create<AppState>((set, get) => ({
       showToast(`✅ 庫存資料已重新整理！(共 ${validS.length} 筆庫存紀錄)`);
       return true;
     } catch (e: any) {
-      console.error("refreshStock error:", e);
+      console.warn("refreshStock error:", e);
       showToast(`❌ 重新整理庫存失敗: ${e.message}`);
       return false;
     } finally {
@@ -3900,13 +4446,14 @@ export const useStore = create<AppState>((set, get) => ({
 
   refreshPurchaseOrders: async () => {
     const { gasApiUrl, showToast, purchaseOrders, transactions, syncQueue } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      showToast("ℹ️ 尚未設定 Google Apps Script 網址");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `ℹ️ ${validation.error}` : "ℹ️ 尚未設定 Google Apps Script 網址");
       return false;
     }
     set({ isLoading: true });
     try {
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'getPurchaseOrders'));
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getPurchaseOrders'));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -3941,7 +4488,7 @@ export const useStore = create<AppState>((set, get) => ({
       }
       return false;
     } catch (e: any) {
-      console.error("refreshPurchaseOrders error:", e);
+      console.warn("refreshPurchaseOrders error:", e);
       showToast(`❌ 重新整理採購單失敗: ${e.message}`);
       return false;
     } finally {
@@ -3957,8 +4504,9 @@ export const useStore = create<AppState>((set, get) => ({
 
   refreshTransactions: async () => {
     const { gasApiUrl, showToast, products } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      showToast("ℹ️ 尚未設定 Google Apps Script 網址");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `ℹ️ ${validation.error}` : "ℹ️ 尚未設定 Google Apps Script 網址");
       return false;
     }
     if ((get().syncQueue || []).some(q => q.action === 'overwriteTransactions')) {
@@ -3967,8 +4515,7 @@ export const useStore = create<AppState>((set, get) => ({
     }
     set({ isLoading: true });
     try {
-      const cleanUrl = gasApiUrl.trim();
-      const rT = await fetch(`${cleanUrl}?action=getTransactions`);
+      const rT = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getTransactions'));
       if (!rT.ok) throw new Error(`HTTP ${rT.status}`);
       const dT = await rT.json();
       const prodCostMap = new Map<string, number>();
@@ -4063,7 +4610,7 @@ export const useStore = create<AppState>((set, get) => ({
       showToast(`✅ 交易紀錄已重新整理！(共 ${validT.length} 筆明細)`);
       return true;
     } catch (e: any) {
-      console.error("refreshTransactions error:", e);
+      console.warn("refreshTransactions error:", e);
       showToast(`❌ 重新整理交易紀錄失敗: ${e.message}`);
       return false;
     } finally {
@@ -4073,8 +4620,9 @@ export const useStore = create<AppState>((set, get) => ({
 
   refreshVendors: async () => {
     const { gasApiUrl, showToast } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      showToast("ℹ️ 尚未設定 Google Apps Script 網址");
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      showToast(validation.error ? `ℹ️ ${validation.error}` : "ℹ️ 尚未設定 Google Apps Script 網址");
       return false;
     }
     if ((get().syncQueue || []).some(q => q.action === 'overwriteVendors')) {
@@ -4083,8 +4631,7 @@ export const useStore = create<AppState>((set, get) => ({
     }
     set({ isLoading: true });
     try {
-      const cleanUrl = gasApiUrl.trim();
-      const rV = await fetch(`${cleanUrl}?action=getVendors`);
+      const rV = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'getVendors'));
       if (!rV.ok) throw new Error(`HTTP ${rV.status}`);
       const dV = await rV.json();
       const validV = (dV || []).map((item: any) => normalizeKeys(item))
@@ -4092,6 +4639,7 @@ export const useStore = create<AppState>((set, get) => ({
         .map((v: any) => {
           const vId = String(v.vendor_id || v.vendor_name || v.name || '').trim();
           const vName = String(v.vendor_name || v.name || v.vendor_id || '').trim();
+          const remoteThreshold = Number(v.free_shipping_threshold);
           return {
             ...v,
             vendor_id: vId,
@@ -4102,18 +4650,24 @@ export const useStore = create<AppState>((set, get) => ({
             address: String(v.address || '').trim(),
             note: String(v.note || '').trim(),
             tax_id: String(v.tax_id || '').trim(),
+            free_shipping_threshold: Number.isFinite(remoteThreshold) && remoteThreshold > 0 ? remoteThreshold : undefined
           };
         })
         .filter((v: any) => v.vendor_id && v.vendor_name);
+      const { vendors: mergedV, thresholdsMap: nextThresholds } = mergeVendorsWithThresholds(
+        validV,
+        get().vendorFreeShippingThresholds
+      );
+      await dbSettings.setItem('vendorFreeShippingThresholds', nextThresholds);
       await dbVendors.clear();
-      for (const v of validV) {
+      for (const v of mergedV) {
         await dbVendors.setItem(v.vendor_id, v);
       }
-      set({ vendors: validV });
-      showToast(`✅ 廠商資料已重新整理！(共 ${validV.length} 家廠商)`);
+      set({ vendors: mergedV, vendorFreeShippingThresholds: nextThresholds });
+      showToast(`✅ 廠商資料已重新整理！(共 ${mergedV.length} 家廠商)`);
       return true;
     } catch (e: any) {
-      console.error("refreshVendors error:", e);
+      console.warn("refreshVendors error:", e);
       showToast(`❌ 重新整理廠商失敗: ${e.message}`);
       return false;
     } finally {
@@ -4136,24 +4690,26 @@ export const useStore = create<AppState>((set, get) => ({
     
     // Save to local cache
     await dbOnlineOrders.clear();
-    for (const o of updatedOrders) {
-      await dbOnlineOrders.setItem(`${o.order_id}_${o.product_id}`, o);
+    for (let i = 0; i < updatedOrders.length; i++) {
+      const o = updatedOrders[i];
+      await dbOnlineOrders.setItem(`${o.order_id}_${o.product_id || 'unlinked'}_${i}`, o);
     }
 
-    if (!gasApiUrl) return true;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) return true;
 
     // Send status update request to the Google Apps Script
     try {
-      const response = await fetch(`${gasApiUrl}?action=updateOnlineOrder`, {
+      const response = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'updateOnlineOrder'), {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ order_id: orderId, status, order_status: status, product_id: productId })
       });
       if (response.ok) {
         return true;
       }
     } catch (err) {
-      console.error("Failed to update order status on cloud:", err);
+      console.warn("Failed to update order status on cloud:", err);
     }
     return true;
   },
@@ -4165,26 +4721,172 @@ export const useStore = create<AppState>((set, get) => ({
 
     // Save to local cache
     await dbOnlineOrders.clear();
-    for (const o of updatedOrders) {
-      await dbOnlineOrders.setItem(`${o.order_id}_${o.product_id}`, o);
+    for (let i = 0; i < updatedOrders.length; i++) {
+      const o = updatedOrders[i];
+      await dbOnlineOrders.setItem(`${o.order_id}_${o.product_id || 'unlinked'}_${i}`, o);
     }
 
-    if (!gasApiUrl) return true;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) return true;
 
     // Send delete request to the Google Apps Script
     try {
-      const response = await fetch(`${gasApiUrl}?action=deleteOnlineOrder`, {
+      const response = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'deleteOnlineOrder'), {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ order_id: orderId })
       });
       if (response.ok) {
         return true;
       }
     } catch (err) {
-      console.error("Failed to delete online order on cloud:", err);
+      console.warn("Failed to delete online order on cloud:", err);
     }
     return true;
+  },
+
+  saveOnlineOrders: async (incomingOrders, options) => {
+    const { gasApiUrl, onlineOrders, products, stock, transactions, showToast } = get();
+    const overwrite = options?.overwrite !== false;
+    const nowFormatted = formatConsistentTxDate(new Date(), '/');
+
+    const cleanedInput = (incomingOrders || [])
+      .map(ord => ({
+        order_id: String(ord.order_id || '').trim(),
+        platform: String(ord.platform || '蝦皮購物').trim() || '蝦皮購物',
+        customer_name: String(ord.customer_name || '顧客').trim() || '顧客',
+        shipping_deadline: String(ord.shipping_deadline || '').trim(),
+        order_status: String(ord.order_status || '').trim(),
+        created_at: String(ord.created_at || nowFormatted).trim(),
+        shipping_method: String(ord.shipping_method || '').trim(),
+        price: Number(ord.price) || 0,
+        items: (Array.isArray(ord.items) ? ord.items : [])
+          .filter(it => it && (String(it.product_name || '').trim() || String(it.product_id || '').trim()))
+          .map(it => ({
+            product_id: String(it.product_id || '').trim(),
+            product_name: String(it.product_name || it.product_id || '').trim(),
+            specification: String(it.specification || '').trim(),
+            quantity: Math.max(1, Number(it.quantity) || 1),
+            price: Number(it.price) || Number(ord.price) || 0
+          }))
+      }))
+      .filter(ord => ord.order_id && ord.items.length > 0);
+
+    if (cleanedInput.length === 0) {
+      return { success: false, savedCount: 0, skippedCount: 0, syncedToCloud: false, queuedOffline: false };
+    }
+
+    const existingOrderIds = new Set(
+      onlineOrders
+        .filter(o => o.status !== '已刪除' && o.order_status !== '已刪除')
+        .map(o => String(o.order_id || '').trim().toLowerCase())
+    );
+
+    const ordersToSave = overwrite
+      ? cleanedInput
+      : cleanedInput.filter(ord => !existingOrderIds.has(ord.order_id.toLowerCase()));
+
+    const skippedCount = cleanedInput.length - ordersToSave.length;
+
+    if (ordersToSave.length === 0) {
+      showToast('ℹ️ 所選訂單皆已存在且設定為略過重複，未寫入新訂單');
+      return { success: true, savedCount: 0, skippedCount, syncedToCloud: false, queuedOffline: false };
+    }
+
+    // Flatten into raw rows and normalize with system product validation & spec matching
+    const rawNewRows: any[] = [];
+    ordersToSave.forEach(ord => {
+      ord.items.forEach(it => {
+        rawNewRows.push({
+          order_id: ord.order_id,
+          platform: ord.platform,
+          product_id: it.product_id,
+          product_name: it.product_name,
+          quantity: it.quantity,
+          price: ord.price || it.price || 0,
+          customer_name: ord.customer_name,
+          shipping_deadline: ord.shipping_deadline,
+          order_status: ord.order_status,
+          created_at: ord.created_at,
+          specification: it.specification,
+          shipping_method: ord.shipping_method
+        });
+      });
+    });
+
+    const normalizedNewRows = normalizeAndFillOnlineOrders(rawNewRows, products, stock);
+    const overwriteIdsSet = new Set(ordersToSave.map(o => o.order_id.toLowerCase()));
+    const keptExisting = overwrite
+      ? onlineOrders.filter(o => !overwriteIdsSet.has(String(o.order_id || '').trim().toLowerCase()))
+      : onlineOrders;
+
+    const mergedOrders = [...normalizedNewRows, ...keptExisting];
+    set({ onlineOrders: mergedOrders });
+
+    await dbOnlineOrders.clear();
+    for (let i = 0; i < mergedOrders.length; i++) {
+      const o = mergedOrders[i];
+      await dbOnlineOrders.setItem(`${o.order_id}_${o.product_id || 'unlinked'}_${i}`, o);
+    }
+
+    const newSummary = analyzeOnlineOrdersDuplication(mergedOrders, mergedOrders, onlineOrders, transactions);
+    set({ orderFetchSummary: newSummary });
+
+    let syncedToCloud = false;
+    let queuedOffline = false;
+    const urlValidation = validateGasApiUrl(gasApiUrl);
+
+    if (urlValidation.valid) {
+      const payload = { orders: ordersToSave, overwrite };
+      let syncSuccess = false;
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        try {
+          const res = await gasFetch(buildGasActionUrl(urlValidation.normalizedUrl, 'saveOnlineOrders'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const resText = await res.text();
+            const { parsed: resJson, isHtml } = parseGasJsonText(resText);
+            if (!isHtml && (!resJson || resJson.success !== false)) {
+              syncSuccess = true;
+              syncedToCloud = true;
+            }
+          }
+        } catch (err) {
+          console.warn('saveOnlineOrders cloud sync failed, queueing offline:', err);
+        }
+      }
+
+      if (!syncSuccess) {
+        const qItem: SyncItem = {
+          id: `ORD_SYNC_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          action: 'saveOnlineOrders',
+          payload,
+          timestamp: new Date().toISOString()
+        };
+        await dbSyncQueue.setItem(qItem.id, qItem);
+        set(state => ({ syncQueue: [...state.syncQueue, qItem] }));
+        queuedOffline = true;
+      }
+    }
+
+    showToast(
+      syncedToCloud
+        ? `✅ 已新增 ${ordersToSave.length} 筆網路訂單並同步至試算表${skippedCount > 0 ? `（略過 ${skippedCount} 筆重複）` : ''}`
+        : queuedOffline
+          ? `📦 已本地儲存 ${ordersToSave.length} 筆網路訂單（待連線後自動補傳試算表）`
+          : `✅ 已新增 ${ordersToSave.length} 筆網路訂單至看板`
+    );
+
+    return {
+      success: true,
+      savedCount: ordersToSave.length,
+      skippedCount,
+      syncedToCloud,
+      queuedOffline
+    };
   },
 
   updateOnlineOrderItemSpecification: async (orderId: string, itemIdx: number, newSpec: string) => {
@@ -4256,9 +4958,10 @@ export const useStore = create<AppState>((set, get) => ({
     showToast(`✅ 已修正商品編號為 [${cleanNewPid}]`);
 
     // Synchronize to Google Apps Script in background if configured
-    if (gasApiUrl && gasApiUrl.trim().startsWith('http')) {
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (validation.valid) {
       try {
-        await fetch(`${gasApiUrl.trim()}?action=updateOnlineOrderProductId`, {
+        await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'updateOnlineOrderProductId'), {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -4363,11 +5066,12 @@ export const useStore = create<AppState>((set, get) => ({
     // Synchronize deletion with Google Spreadsheet via Google Apps Script (Option B)
     let cloudDeletedCount = 0;
     let cloudSyncSuccess = false;
-    if (gasApiUrl) {
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (validation.valid) {
       try {
-        const response = await fetch(`${gasApiUrl}?action=deduplicateOnlineOrders`, {
+        const response = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'deduplicateOnlineOrders'), {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ order_id: targetOrderId || '' })
         });
         if (response.ok) {
@@ -4378,7 +5082,7 @@ export const useStore = create<AppState>((set, get) => ({
           }
         }
       } catch (err) {
-        console.error("Failed to sync deduplication to Google Spreadsheet:", err);
+        console.warn("Failed to sync deduplication to Google Spreadsheet:", err);
       }
     }
 
@@ -4503,18 +5207,55 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   addVendor: async (vendor) => {
+    const thresholdNum = Number(vendor.free_shipping_threshold);
+    const cleanVendor: Vendor = {
+      ...vendor,
+      free_shipping_threshold: Number.isFinite(thresholdNum) && thresholdNum > 0 ? Math.round(thresholdNum) : undefined
+    };
+    const nextMap = { ...get().vendorFreeShippingThresholds };
+    const vid = String(cleanVendor.vendor_id || '').trim();
+    const vname = String(cleanVendor.vendor_name || cleanVendor.name || '').trim().toLowerCase();
+    if (cleanVendor.free_shipping_threshold) {
+      if (vid) nextMap[vid] = cleanVendor.free_shipping_threshold;
+      if (vname) nextMap[vname] = cleanVendor.free_shipping_threshold;
+    }
+    await dbSettings.setItem('vendorFreeShippingThresholds', nextMap);
+
     // Save to local cache optimistic update
-    await dbVendors.setItem(vendor.vendor_id, vendor);
-    set(state => ({ vendors: [...state.vendors, vendor] }));
+    await dbVendors.setItem(cleanVendor.vendor_id, cleanVendor);
+    set(state => ({ vendors: [...state.vendors, cleanVendor], vendorFreeShippingThresholds: nextMap }));
     
     // Queue the sync to Google Sheets
-    await get().enqueueAction('addVendor', vendor);
+    await get().enqueueAction('addVendor', cleanVendor);
   },
 
   editVendor: async (vendor) => {
-    await dbVendors.setItem(vendor.vendor_id, vendor);
-    set(state => ({ vendors: state.vendors.map(v => v.vendor_id === vendor.vendor_id ? vendor : v) }));
-    await get().enqueueAction('editVendor', vendor);
+    const thresholdNum = Number(vendor.free_shipping_threshold);
+    const cleanVendor: Vendor = {
+      ...vendor,
+      free_shipping_threshold: Number.isFinite(thresholdNum) && thresholdNum > 0 ? Math.round(thresholdNum) : undefined
+    };
+    const nextMap = { ...get().vendorFreeShippingThresholds };
+    const vid = String(cleanVendor.vendor_id || '').trim();
+    const vname = String(cleanVendor.vendor_name || cleanVendor.name || '').trim().toLowerCase();
+    if (cleanVendor.free_shipping_threshold) {
+      if (vid) nextMap[vid] = cleanVendor.free_shipping_threshold;
+      if (vname) nextMap[vname] = cleanVendor.free_shipping_threshold;
+    } else {
+      if (vid) {
+        delete nextMap[vid];
+        delete nextMap[vid.toLowerCase()];
+      }
+      if (vname) delete nextMap[vname];
+    }
+    await dbSettings.setItem('vendorFreeShippingThresholds', nextMap);
+
+    await dbVendors.setItem(cleanVendor.vendor_id, cleanVendor);
+    set(state => ({
+      vendors: state.vendors.map(v => v.vendor_id === cleanVendor.vendor_id ? cleanVendor : v),
+      vendorFreeShippingThresholds: nextMap
+    }));
+    await get().enqueueAction('editVendor', cleanVendor);
   },
 
   deleteVendor: async (vendorId) => {
@@ -4525,10 +5266,14 @@ export const useStore = create<AppState>((set, get) => ({
 
   reformatDatabase: async () => {
     const { gasApiUrl } = get();
-    if (!gasApiUrl) return;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      if (validation.error) set({ error: validation.error });
+      return;
+    }
     set({ isLoading: true, error: null });
     try {
-      const res = await fetch(`${gasApiUrl}?action=reformatDatabase`, {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'reformatDatabase'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({})
@@ -4548,22 +5293,23 @@ export const useStore = create<AppState>((set, get) => ({
 
   overwriteCloudStock: async () => {
     const { gasApiUrl, stock, products } = get();
-    if (!gasApiUrl) return false;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      if (validation.error) set({ error: validation.error });
+      return false;
+    }
     set({ isLoading: true, error: null });
     try {
       const sanitizedStock = sanitizeStockForCloud(stock, products);
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'overwriteStock'), {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'overwriteStock'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(sanitizedStock)
       });
       if (res.ok) {
         const text = await res.text();
-        let d: any = null;
-        try {
-          d = JSON.parse(text);
-        } catch {}
-        if (d && d.success === true) {
+        const { parsed: d, isHtml } = parseGasJsonText(text);
+        if (!isHtml && d && d.success === true) {
           get().showToast(`✅ 庫存工作表已同步修復！共覆載了 ${sanitizedStock.length} 筆庫存紀錄。`);
           return true;
         }
@@ -4579,23 +5325,24 @@ export const useStore = create<AppState>((set, get) => ({
 
   overwriteCloudTransactions: async () => {
     const { gasApiUrl, transactions, products } = get();
-    if (!gasApiUrl) return false;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      if (validation.error) set({ error: validation.error });
+      return false;
+    }
     set({ isLoading: true, error: null });
     try {
       const sanitized = sanitizeTransactionsForCloud(transactions, products);
 
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'overwriteTransactions'), {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'overwriteTransactions'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(sanitized)
       });
       if (res.ok) {
         const text = await res.text();
-        let d: any = null;
-        try {
-          d = JSON.parse(text);
-        } catch {}
-        if (d && d.success === true) {
+        const { parsed: d, isHtml } = parseGasJsonText(text);
+        if (!isHtml && d && d.success === true) {
           get().showToast(`✅ 進出貨紀錄工作表已補齊！共覆載了 ${transactions.length} 筆紀錄。`);
           return true;
         }
@@ -4781,12 +5528,12 @@ export const useStore = create<AppState>((set, get) => ({
       try {
         txCloudOk = await get().overwriteCloudTransactions();
       } catch (e) {
-        console.error('overwriteCloudTransactions error:', e);
+        console.warn('overwriteCloudTransactions error:', e);
       }
       try {
         stkCloudOk = await get().overwriteCloudStock();
       } catch (e) {
-        console.error('overwriteCloudStock error:', e);
+        console.warn('overwriteCloudStock error:', e);
       }
 
       const retryItemsToAdd: SyncItem[] = [];
@@ -5019,12 +5766,12 @@ export const useStore = create<AppState>((set, get) => ({
       try {
         txCloudOk = await get().overwriteCloudTransactions();
       } catch (e) {
-        console.error('overwriteCloudTransactions error:', e);
+        console.warn('overwriteCloudTransactions error:', e);
       }
       try {
         stkCloudOk = await get().overwriteCloudStock();
       } catch (e) {
-        console.error('overwriteCloudStock error:', e);
+        console.warn('overwriteCloudStock error:', e);
       }
 
       const retryItemsToAdd: SyncItem[] = [];
@@ -5105,12 +5852,12 @@ export const useStore = create<AppState>((set, get) => ({
       try {
         txCloudOk = await get().overwriteCloudTransactions();
       } catch (e) {
-        console.error('overwriteCloudTransactions error:', e);
+        console.warn('overwriteCloudTransactions error:', e);
       }
       try {
         stkCloudOk = await get().overwriteCloudStock();
       } catch (e) {
-        console.error('overwriteCloudStock error:', e);
+        console.warn('overwriteCloudStock error:', e);
       }
 
       const retryItemsToAdd: SyncItem[] = [];
@@ -5149,7 +5896,7 @@ export const useStore = create<AppState>((set, get) => ({
     }
     set({ isLoading: true });
     try {
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'getPurchaseOrders'));
+      const res = await gasFetch(buildGasActionUrl(gasApiUrl, 'getPurchaseOrders'));
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -5352,18 +6099,20 @@ export const useStore = create<AppState>((set, get) => ({
         return sanitizeSinglePOForCloud(po, products);
       });
 
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'overwritePurchaseOrders'), {
+      const validation = validateGasApiUrl(gasApiUrl);
+      if (!validation.valid) {
+        throw new Error(validation.error || 'Apps Script 網址無效');
+      }
+
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'overwritePurchaseOrders'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(sanitized)
       });
       if (res.ok) {
         const resText = await res.text();
-        let d: any = null;
-        try {
-          d = JSON.parse(resText);
-        } catch {}
-        if (d && d.success === true) {
+        const { parsed: d, isHtml } = parseGasJsonText(resText);
+        if (!isHtml && d && d.success === true) {
           set({ cloudSyncWarning: null });
           if (strippedTotal > 0) {
             get().showToast(`✅ 已同步 ${workingPOs.length} 筆採購單！（另有 ${strippedTotal} 張離線大圖超過儲存格限制僅保留於本機，請視需求補傳）`);
@@ -5372,7 +6121,7 @@ export const useStore = create<AppState>((set, get) => ({
           }
           return true;
         }
-        throw new Error(d?.error || '伺服器未回傳成功確認');
+        throw new Error(isHtml ? '伺服器回傳網頁非 JSON（請確認部署權限）' : (d?.error || '伺服器未回傳成功確認'));
       }
       throw new Error(`伺服器回應異常 (HTTP ${res.status})，請確認 Web App 已更新為最新代碼！`);
     } catch (e: any) {
@@ -5385,26 +6134,27 @@ export const useStore = create<AppState>((set, get) => ({
 
   overwriteCloudProducts: async () => {
     const { gasApiUrl, products } = get();
-    if (!gasApiUrl) return false;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      if (validation.error) set({ error: validation.error });
+      return false;
+    }
     set({ isLoading: true, error: null });
     try {
       const sanitized = sanitizeProductsForCloud(products);
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'overwriteProducts'), {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'overwriteProducts'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(sanitized)
       });
       if (res.ok) {
         const resText = await res.text();
-        let d: any = null;
-        try {
-          d = JSON.parse(resText);
-        } catch {}
-        if (d && d.success === true) {
+        const { parsed: d, isHtml } = parseGasJsonText(resText);
+        if (!isHtml && d && d.success === true) {
           get().showToast(`✅ 商品資料庫工作表已同步修復！共覆載了 ${sanitized.length} 筆商品。`);
           return true;
         }
-        throw new Error(d?.error || '伺服器未回傳成功確認，請確認 Web App 已更新為 v2.6 最新代碼！');
+        throw new Error(isHtml ? '伺服器回傳網頁非 JSON（請確認部署權限）' : (d?.error || '伺服器未回傳成功確認，請確認 Web App 已更新為 v2.6 最新代碼！'));
       }
       throw new Error(`伺服器回應異常 (HTTP ${res.status})，請確認 Web App 已更新為最新代碼！`);
     } catch (e: any) {
@@ -5417,26 +6167,27 @@ export const useStore = create<AppState>((set, get) => ({
 
   overwriteCloudVendors: async () => {
     const { gasApiUrl, vendors } = get();
-    if (!gasApiUrl) return false;
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      if (validation.error) set({ error: validation.error });
+      return false;
+    }
     set({ isLoading: true, error: null });
     try {
       const sanitized = sanitizeVendorsForCloud(vendors);
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'overwriteVendors'), {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'overwriteVendors'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(sanitized)
       });
       if (res.ok) {
         const resText = await res.text();
-        let d: any = null;
-        try {
-          d = JSON.parse(resText);
-        } catch {}
-        if (d && d.success === true) {
+        const { parsed: d, isHtml } = parseGasJsonText(resText);
+        if (!isHtml && d && d.success === true) {
           get().showToast(`✅ 供應商名錄工作表已同步修復！共覆載了 ${sanitized.length} 家廠商。`);
           return true;
         }
-        throw new Error(d?.error || '伺服器未回傳成功確認，請確認 Web App 已更新為 v2.6 最新代碼！');
+        throw new Error(isHtml ? '伺服器回傳網頁非 JSON（請確認部署權限）' : (d?.error || '伺服器未回傳成功確認，請確認 Web App 已更新為 v2.6 最新代碼！'));
       }
       throw new Error(`伺服器回應異常 (HTTP ${res.status})，請確認 Web App 已更新為最新代碼！`);
     } catch (e: any) {
@@ -5448,7 +6199,18 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   exportFullBackup: () => {
-    const { products, stock, vendors, transactions, purchaseOrders, onlineOrders, operator, lowStockAlertEnabled, expiryThreshold } = get();
+    const {
+      products,
+      stock,
+      vendors,
+      transactions,
+      purchaseOrders,
+      onlineOrders,
+      operator,
+      lowStockAlertEnabled,
+      expiryThreshold,
+      vendorFreeShippingThresholds
+    } = get();
     return {
       app: 'StockApp',
       schemaVersion: 1,
@@ -5456,7 +6218,8 @@ export const useStore = create<AppState>((set, get) => ({
       operator,
       settings: {
         lowStockAlertEnabled,
-        expiryThreshold
+        expiryThreshold,
+        vendorFreeShippingThresholds: { ...vendorFreeShippingThresholds }
       },
       data: {
         products: products.map(p => ({ ...p })),
@@ -5505,6 +6268,11 @@ export const useStore = create<AppState>((set, get) => ({
 
       const nextOnlineOrders: OnlineOrder[] = backup.data.onlineOrders.filter(Boolean).map(o => ({ ...o }));
 
+      const { vendors: mergedRestoredVendors, thresholdsMap: restoredThresholds } = mergeVendorsWithThresholds(
+        nextVendors,
+        backup.settings.vendorFreeShippingThresholds || {}
+      );
+
       await Promise.all([
         dbProducts.clear(),
         dbStock.clear(),
@@ -5519,7 +6287,7 @@ export const useStore = create<AppState>((set, get) => ({
         const sid = s.stock_id || `STK_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         await dbStock.setItem(sid, { ...s, stock_id: sid });
       }
-      for (const v of nextVendors) await dbVendors.setItem(v.vendor_id, v);
+      for (const v of mergedRestoredVendors) await dbVendors.setItem(v.vendor_id, v);
 
       const batchSize = 150;
       for (let i = 0; i < nextTransactions.length; i += batchSize) {
@@ -5534,16 +6302,18 @@ export const useStore = create<AppState>((set, get) => ({
 
       await dbSettings.setItem('lowStockAlertEnabled', backup.settings.lowStockAlertEnabled);
       await dbSettings.setItem('expiryThreshold', backup.settings.expiryThreshold);
+      await dbSettings.setItem('vendorFreeShippingThresholds', restoredThresholds);
 
       set({
         products: nextProducts,
         stock: nextStock,
-        vendors: nextVendors,
+        vendors: mergedRestoredVendors,
         transactions: nextTransactions,
         purchaseOrders: nextPOs,
         onlineOrders: nextOnlineOrders,
         lowStockAlertEnabled: backup.settings.lowStockAlertEnabled,
         expiryThreshold: backup.settings.expiryThreshold,
+        vendorFreeShippingThresholds: restoredThresholds,
         cloudSyncWarning: null
       });
 
@@ -5585,11 +6355,12 @@ export const useStore = create<AppState>((set, get) => ({
 
   uploadInvoiceImage: async (base64Data, fileName) => {
     const { gasApiUrl } = get();
-    if (!gasApiUrl || !gasApiUrl.trim().startsWith('http')) {
-      return { success: false, error: '尚未設定 Google Apps Script 網址，無法上傳雲端硬碟' };
+    const validation = validateGasApiUrl(gasApiUrl);
+    if (!validation.valid) {
+      return { success: false, error: validation.error || '尚未設定 Google Apps Script 網址，無法上傳雲端硬碟' };
     }
     try {
-      const res = await fetch(buildGasActionUrl(gasApiUrl, 'uploadInvoiceImage'), {
+      const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'uploadInvoiceImage'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({

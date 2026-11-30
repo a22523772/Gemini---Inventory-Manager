@@ -38,6 +38,7 @@ export default function ScannerPage() {
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [photoErrorMsg, setPhotoErrorMsg] = useState<string | null>(null);
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [retryCount, setRetryCount] = useState(0);
@@ -296,6 +297,7 @@ export default function ScannerPage() {
     if (!file) return;
 
     setIsProcessingFile(true);
+    setPhotoErrorMsg(null);
     
     try {
       // Strategy 1: Try Native BarcodeDetector (Best for photos)
@@ -328,7 +330,9 @@ export default function ScannerPage() {
       processText(decodedText);
     } catch (err) {
       console.warn("Native capture scan notice:", err);
-      alert("無法從此照片辨識出清晰條碼。建議：\n1. 靠近條碼垂直平放拍攝\n2. 確保光線充足、無嚴重反光\n3. 或使用「手動輸入」直接指定商品");
+      const msg = "無法從此照片辨識出清晰條碼。請靠近條碼垂直平放拍攝、確保光線充足，或改用「手動輸入」。";
+      setPhotoErrorMsg(msg);
+      useStore.getState().showToast("❌ " + msg);
     } finally {
       setIsProcessingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -378,7 +382,10 @@ export default function ScannerPage() {
         }
         URL.revokeObjectURL(img.src);
       };
-      img.onerror = () => resolve(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(img.src);
+        resolve(file);
+      };
     });
   };
 
@@ -563,6 +570,25 @@ export default function ScannerPage() {
                   重試開啟相機鏡頭
                 </button>
              </div>
+          </div>
+        )}
+
+        {/* Photo decode non-blocking error banner */}
+        {photoErrorMsg && (
+          <div className="absolute top-4 left-4 right-4 max-w-md mx-auto bg-slate-900/95 border border-rose-500/40 text-rose-100 rounded-2xl p-3.5 shadow-2xl z-40 flex items-start gap-2.5 backdrop-blur-md">
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div className="flex-1 text-xs leading-relaxed">
+              <div className="font-bold text-rose-200 mb-0.5">照片條碼辨識未成功</div>
+              <p className="text-rose-100/80">{photoErrorMsg}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhotoErrorMsg(null)}
+              className="p-1 text-rose-300 hover:text-white rounded-lg"
+              aria-label="關閉提示"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 

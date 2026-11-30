@@ -262,19 +262,24 @@ export default function Reports() {
 
   // Export CSV for Paused Products Report
   const handleExportPausedCsv = () => {
+    const safeCsvText = (val: unknown) => {
+      const s = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
     const headers = ['商品編號', '商品名稱', '狀態', '品牌', '分類', '規格', '單位', '庫存數量', '成本單價', '庫存殘值', '供應商', '近30天出貨量'];
     const rows = filteredPausedList.map(item => [
-      `"${item.product.product_id || ''}"`,
-      `"${(item.product.name || '').replace(/"/g, '""')}"`,
-      `"${item.statusInfo.label}"`,
-      `"${item.product.brand || ''}"`,
-      `"${item.product.category || ''}"`,
-      `"${item.product.specification || ''}"`,
-      `"${item.product.unit || ''}"`,
+      safeCsvText(item.product.product_id || ''),
+      safeCsvText(item.product.name || ''),
+      safeCsvText(item.statusInfo.label),
+      safeCsvText(item.product.brand || ''),
+      safeCsvText(item.product.category || ''),
+      safeCsvText(item.product.specification || ''),
+      safeCsvText(item.product.unit || ''),
       item.totalStock,
       item.product.cost_price || 0,
       item.stockValue,
-      `"${item.vendorName || ''}"`,
+      safeCsvText(item.vendorName || ''),
       item.recentSales || 0
     ]);
 

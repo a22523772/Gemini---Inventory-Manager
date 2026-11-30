@@ -2159,7 +2159,7 @@
                                         }
                                       </div>
                                       <div class="scrape-pid-controls">
-                                        <select class="scrape-pid-select" data-item-key="${itemKey}">
+                                        <select class="scrape-pid-select" data-item-key="${escapeHtml(itemKey)}">
                                           <option value="" ${!currentPid ? 'selected' : ''}>-- 請選擇或輸入品號 --</option>
                                           ${products
                                             .map((p) => {
@@ -2168,7 +2168,7 @@
                                             })
                                             .join('')}
                                         </select>
-                                        <input type="text" class="scrape-pid-input" data-item-key="${itemKey}" value="${escapeHtml(currentPid)}" placeholder="輸入商品編號" />
+                                        <input type="text" class="scrape-pid-input" data-item-key="${escapeHtml(itemKey)}" value="${escapeHtml(currentPid)}" placeholder="輸入商品編號" />
                                       </div>
                                     </div>
                                   </div>
@@ -2194,7 +2194,7 @@
         <div class="order-banner">
           <div style="width: 100%;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px;">
-              <span class="platform-badge">${platformLabel}</span>
+              <span class="platform-badge">${escapeHtml(platformLabel)}</span>
               <div style="display: flex; gap: 6px;">
                 <button class="btn-xs highlight" id="btn-scrape-orders-page" title="抓取網頁上單筆或多筆訂單寫入網路訂單試算表">📥 抓取訂單入庫</button>
                 <button class="btn-xs" id="btn-re-scrape-order" title="使用設定的選取器重新從網頁抓取">🎯 網頁抓取單號</button>
@@ -2301,7 +2301,7 @@
                     return `
                       <div class="item-card ${isChecked ? 'checked' : ''}" data-idx="${item.idx}">
                         <div class="item-main-row">
-                          <input type="checkbox" class="item-checkbox" data-check-key="${checkKey}" ${isChecked ? 'checked' : ''} />
+                          <input type="checkbox" class="item-checkbox" data-check-key="${escapeHtml(checkKey)}" ${isChecked ? 'checked' : ''} />
                           <div class="item-details">
                             <div class="item-name">${escapeHtml(item.name)}</div>
                             ${item.product_id ? `<div style="font-size: 11px; color: #38bdf8; font-family: monospace; font-weight: 600; margin-top: 1px;">編號: #${escapeHtml(item.product_id)}</div>` : ''}
@@ -2338,7 +2338,7 @@
                                        : `<span class="spec-match-badge warn">⚠️ 請選擇規格</span>`
                                    }
                                  </div>
-                                 <select class="spec-select" data-spec-key="${checkKey}">
+                                 <select class="spec-select" data-spec-key="${escapeHtml(checkKey)}">
                                    ${
                                      !item.resolvedSpec
                                        ? `<option value="" selected>-- ⚠️ 訂單規格 ${item.specification ? `[${escapeHtml(item.specification)}] 缺貨中 (0件)` : '請點選要扣減的庫存規格'} --</option>`
@@ -2922,9 +2922,9 @@
         testResultEl.innerHTML = '<span style="color: #38bdf8;">連線測試中...</span>';
         chrome.runtime.sendMessage({ type: 'TEST_GAS_CONNECTION', gasUrl: url }, (res) => {
           if (res && res.success) {
-            testResultEl.innerHTML = `<span style="color: #34d399;">✅ 連線成功！商品檔讀取到 ${res.productCount} 筆商品</span>`;
+            testResultEl.innerHTML = `<span style="color: #34d399;">✅ 連線成功！商品檔讀取到 ${escapeHtml(String(res.productCount ?? 0))} 筆商品</span>`;
           } else {
-            testResultEl.innerHTML = `<span style="color: #f87171;">❌ 連線失敗: ${res?.error || '未知錯誤'}</span>`;
+            testResultEl.innerHTML = `<span style="color: #f87171;">❌ 連線失敗: ${escapeHtml(res?.error || '未知錯誤')}</span>`;
           }
         });
       });
