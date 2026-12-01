@@ -49,15 +49,18 @@ export default function QuantityInput({ value, onChange, min = 1, max, className
   };
 
   return (
-    <div className={`flex items-center w-full rounded-xl border border-white/10 bg-black/30 overflow-hidden focus-within:border-[var(--color-accent-blue)] focus-within:ring-1 focus-within:ring-[var(--color-accent-blue)] transition-all ${className}`}>
+    <div
+      className={`flex items-center w-full h-11 md:h-9 rounded-xl md:rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-input)] overflow-hidden focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 transition-colors ${className}`}
+    >
       <button
         type="button"
         onClick={handleMinus}
-        className="px-4 py-3 h-full flex items-center justify-center text-[var(--color-text-dim)] hover:text-white hover:bg-white/5 active:bg-white/10 transition-colors"
+        aria-label="減少數量"
+        className="w-12 md:w-9 h-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] active:bg-[var(--bg-surface-hover)] border-r border-[var(--border-hairline)] transition-colors cursor-pointer shrink-0"
       >
-        <Minus className="w-4 h-4" />
+        <Minus className="w-4 h-4 md:w-3.5 md:h-3.5" />
       </button>
-      
+
       <input
         type="number"
         min={min}
@@ -66,15 +69,16 @@ export default function QuantityInput({ value, onChange, min = 1, max, className
         onChange={handleChange}
         onBlur={handleBlur}
         onFocus={(e) => e.target.select()}
-        className="w-full bg-transparent text-center py-3 text-sm text-[var(--color-text-main)] outline-none"
+        className="w-full h-full bg-transparent text-center px-2 text-base md:text-sm font-mono tabular-nums font-semibold text-[var(--text-primary)] outline-none"
       />
-      
+
       <button
         type="button"
         onClick={handlePlus}
-        className="px-4 py-3 h-full flex items-center justify-center text-[var(--color-text-dim)] hover:text-white hover:bg-white/5 active:bg-white/10 transition-colors"
+        aria-label="增加數量"
+        className="w-12 md:w-9 h-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] active:bg-[var(--bg-surface-hover)] border-l border-[var(--border-hairline)] transition-colors cursor-pointer shrink-0"
       >
-        <Plus className="w-4 h-4" />
+        <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
       </button>
     </div>
   );

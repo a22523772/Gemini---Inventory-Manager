@@ -2,19 +2,18 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { 
-  ArrowLeft, 
-  Zap, 
-  ZapOff, 
-  Camera, 
-  Keyboard, 
-  RotateCcw, 
-  Search, 
-  X, 
-  Package, 
-  CheckCircle2, 
-  AlertCircle,
-  ExternalLink
+import {
+  ArrowLeft,
+  Zap,
+  ZapOff,
+  Camera,
+  Keyboard,
+  RotateCcw,
+  Search,
+  X,
+  Package,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import ProductSpecStockBadges from '../components/ProductSpecStockBadges';
 
@@ -25,11 +24,10 @@ export default function ScannerPage() {
   const productsRef = useRef(products);
   const returnTo = searchParams.get('returnTo') || '';
 
-  // Keep products ref up to date to avoid effect re-runs
   useEffect(() => {
     productsRef.current = products;
   }, [products]);
-  
+
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const [torchOn, setTorchOn] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -51,11 +49,10 @@ export default function ScannerPage() {
   const startingRef = useRef(false);
   const isMountedRef = useRef(true);
 
-  // Filter products for manual input autocomplete
   const filteredProducts = React.useMemo(() => {
     if (!manualCode.trim()) return products.slice(0, 8);
     const q = manualCode.trim().toLowerCase();
-    return products.filter(p => 
+    return products.filter(p =>
       (p.name && p.name.toLowerCase().includes(q)) ||
       (p.barcode && p.barcode.toLowerCase().includes(q)) ||
       (p.product_id && p.product_id.toLowerCase().includes(q))
@@ -64,12 +61,12 @@ export default function ScannerPage() {
 
   useEffect(() => {
     isMountedRef.current = true;
-    
+
     const qrCodeSuccessCallback = (decodedText: string) => {
       processText(decodedText);
     };
 
-    const config = { 
+    const config = {
       fps: 15,
       qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
         const size = Math.min(viewfinderWidth, viewfinderHeight) * 0.75;
@@ -78,10 +75,10 @@ export default function ScannerPage() {
       experimentalFeatures: {
         useBarCodeDetectorIfSupported: false
       },
-      formatsToSupport: [ 
-        Html5QrcodeSupportedFormats.QR_CODE, 
-        Html5QrcodeSupportedFormats.EAN_13, 
-        Html5QrcodeSupportedFormats.EAN_8, 
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
         Html5QrcodeSupportedFormats.CODE_128,
         Html5QrcodeSupportedFormats.CODE_39,
         Html5QrcodeSupportedFormats.UPC_A,
@@ -103,11 +100,10 @@ export default function ScannerPage() {
       setErrorMsg(null);
 
       try {
-        // Wait for DOM container
         let attempts = 0;
         while (attempts < 15 && (!document.getElementById("qr-reader") || document.getElementById("qr-reader")?.clientWidth === 0)) {
-           await new Promise(r => setTimeout(r, 150));
-           attempts++;
+          await new Promise(r => setTimeout(r, 150));
+          attempts++;
         }
 
         if (!isMountedRef.current) {
@@ -115,13 +111,11 @@ export default function ScannerPage() {
           return;
         }
 
-        // Initialize AFTER DOM is ready
         if (!html5QrCodeRef.current) {
           html5QrCodeRef.current = new Html5Qrcode("qr-reader");
         }
         const html5QrCode = html5QrCodeRef.current;
 
-        // Ensure any previous scan is stopped safely
         if (html5QrCode.isScanning) {
           try {
             await html5QrCode.stop();
@@ -134,14 +128,12 @@ export default function ScannerPage() {
         let started = false;
         const shouldContinue = () => isMountedRef.current && !started;
 
-        // Strategy 1: Camera enumeration
         if (shouldContinue()) {
           try {
             const cameras = await Html5Qrcode.getCameras().catch(() => []);
             if (cameras && cameras.length > 0 && isMountedRef.current) {
               const backCam = cameras.find(c => /back|rear|environment|外置|後置|0/i.test(c.label));
               const camId = backCam ? backCam.id : cameras[cameras.length - 1].id;
-              
               await html5QrCode.start(camId, config, qrCodeSuccessCallback, () => {});
               started = true;
             }
@@ -150,7 +142,6 @@ export default function ScannerPage() {
           }
         }
 
-        // Strategy 2: facingMode environment
         if (shouldContinue()) {
           try {
             await html5QrCode.start({ facingMode: "environment" }, config, qrCodeSuccessCallback, () => {});
@@ -160,7 +151,6 @@ export default function ScannerPage() {
           }
         }
 
-        // Strategy 3: user facingMode / generic camera
         if (shouldContinue()) {
           try {
             await html5QrCode.start({ facingMode: "user" }, config, qrCodeSuccessCallback, () => {});
@@ -170,7 +160,6 @@ export default function ScannerPage() {
           }
         }
 
-        // Strategy 4: default video true
         if (shouldContinue()) {
           try {
             // @ts-ignore
@@ -197,7 +186,6 @@ export default function ScannerPage() {
         setIsCameraReady(true);
         isCameraReadyRef.current = true;
 
-        // Check for zoom capabilities
         try {
           const track = html5QrCode.getRunningTrack();
           const capabilities = track.getCapabilities() as any;
@@ -266,12 +254,12 @@ export default function ScannerPage() {
 
     isRoutingRef.current = true;
     setScannedResult(cleanText);
-    
+
     const stopAndNavigate = async () => {
       if (html5QrCodeRef.current?.isScanning) {
         await html5QrCodeRef.current.stop().catch(() => {});
       }
-      
+
       let pid = cleanText;
       const product = productsRef.current.find(p => String(p.barcode) === cleanText || String(p.product_id) === cleanText);
       if (product) pid = product.product_id;
@@ -280,10 +268,10 @@ export default function ScannerPage() {
       if (!targetPath || targetPath === '/') {
         targetPath = product ? '/products' : '/add-product';
       }
-      
+
       const separator = targetPath.includes('?') ? '&' : '?';
       const finalUrl = `${targetPath}${separator}pid=${encodeURIComponent(pid)}`;
-      
+
       if (isMountedRef.current) {
         navigate(finalUrl, { replace: true });
       }
@@ -298,9 +286,8 @@ export default function ScannerPage() {
 
     setIsProcessingFile(true);
     setPhotoErrorMsg(null);
-    
+
     try {
-      // Strategy 1: Try Native BarcodeDetector (Best for photos)
       // @ts-ignore
       if ('BarcodeDetector' in window) {
         try {
@@ -310,7 +297,7 @@ export default function ScannerPage() {
           });
           const bitmap = await createImageBitmap(file);
           const barcodes = await detector.detect(bitmap);
-          
+
           if (barcodes.length > 0) {
             processText(barcodes[0].rawValue);
             setIsProcessingFile(false);
@@ -321,7 +308,6 @@ export default function ScannerPage() {
         }
       }
 
-      // Strategy 2: Optimize Image (Resize) for JS-based scanner
       if (!html5QrCodeRef.current) {
         html5QrCodeRef.current = new Html5Qrcode("qr-reader");
       }
@@ -339,7 +325,6 @@ export default function ScannerPage() {
     }
   };
 
-  // Helper to resize image before scanning
   const optimizeImageForScanning = (file: File): Promise<File> => {
     return new Promise((resolve) => {
       const img = new Image();
@@ -402,73 +387,81 @@ export default function ScannerPage() {
   };
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-950 text-white overflow-hidden relative">
+    <div className="h-[100dvh] w-full flex flex-col bg-slate-950 text-white overflow-hidden relative">
       {/* Hidden file input for native camera capture */}
-      <input 
-        type="file" 
-        accept="image/*" 
-        capture="environment" 
+      <input
+        type="file"
+        accept="image/*"
+        capture="environment"
         onChange={handleNativeCapture}
         className="hidden"
         ref={fileInputRef}
       />
 
-      {/* Header */}
-      <header className="flex items-center justify-between p-4 bg-slate-950/80 backdrop-blur-md border-b border-white/10 z-30">
+      {/* Dual-theme Header */}
+      <header className="flex items-center justify-between px-3 py-2.5 md:px-5 md:py-3 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] text-[var(--text-primary)] z-30">
         <div className="flex items-center gap-2">
-          <button 
-            onClick={() => navigate(-1)} 
-            className="p-2 -ml-2 text-white/80 hover:text-white rounded-full active:bg-white/10"
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="ds-icon-btn ds-btn-ghost -ml-1"
             title="返回"
+            aria-label="返回"
           >
-            <ArrowLeft className="w-6 h-6" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-base font-bold text-white leading-tight">條碼掃描</h1>
-            <p className="text-[11px] text-white/50">支援 EAN-13, QR Code, Code 128</p>
+            <h1 className="text-sm md:text-base font-bold text-[var(--text-primary)] leading-tight">
+              條碼掃描
+            </h1>
+            <p className="text-[11px] text-[var(--text-muted)]">支援 EAN-13, QR Code, Code 128</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {isCameraReady && (
-            <button 
+            <button
+              type="button"
               onClick={toggleTorch}
-              className={`p-2.5 rounded-full transition-colors ${torchOn ? 'bg-yellow-400/20 text-yellow-400' : 'bg-white/10 text-white/80'}`}
+              className={`ds-icon-btn border ${
+                torchOn
+                  ? 'bg-amber-500/20 text-amber-500 border-amber-500/40'
+                  : 'ds-btn-secondary'
+              }`}
               title="開關補光燈"
+              aria-label="開關補光燈"
             >
-              {torchOn ? <Zap className="w-5 h-5 fill-current" /> : <ZapOff className="w-5 h-5" />}
+              {torchOn ? <Zap className="w-4 h-4 fill-current" /> : <ZapOff className="w-4 h-4" />}
             </button>
           )}
 
-          <button 
+          <button
+            type="button"
             onClick={() => setShowManualModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold backdrop-blur-md border border-white/10"
+            className="ds-btn ds-btn-secondary"
             title="手動輸入條碼"
           >
-            <Keyboard className="w-4 h-4 text-emerald-400" />
+            <Keyboard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>手動輸入</span>
           </button>
         </div>
       </header>
-      
-      {/* Viewfinder Canvas Area */}
-      <div className="flex-1 relative bg-black flex flex-col items-center justify-center overflow-hidden">
+
+      {/* Dark Viewfinder Canvas Area (kept dark for optical contrast) */}
+      <div className="flex-1 relative bg-slate-950 flex flex-col items-center justify-center overflow-hidden">
         <div id="qr-reader" className="absolute inset-0 w-full h-full z-0"></div>
-        
+
         {/* Active Viewfinder Framing Overlay */}
         {isCameraReady && !scannedResult && !errorMsg && (
           <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center z-10">
-            <div className="w-[78vw] max-w-[340px] h-[45vw] max-h-[200px] border-2 border-emerald-400/80 rounded-2xl relative shadow-[0_0_0_100vmax_rgba(0,0,0,0.65)]">
+            <div className="w-[78vw] max-w-[340px] h-[45vw] max-h-[200px] border-2 border-emerald-400/80 rounded-2xl relative shadow-[0_0_0_100vmax_rgba(2,6,23,0.68)]">
               <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-emerald-400 rounded-tl-xl"></div>
               <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-emerald-400 rounded-tr-xl"></div>
               <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-emerald-400 rounded-bl-xl"></div>
               <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-emerald-400 rounded-br-xl"></div>
-              
-              {/* Scanning laser line animation */}
-              <div className="absolute left-2 right-2 h-0.5 bg-emerald-400 opacity-80 shadow-[0_0_10px_#34d399] animate-scan-line"></div>
+              <div className="absolute left-2 right-2 h-0.5 bg-emerald-400 opacity-85 shadow-[0_0_10px_#34d399] animate-scan-line"></div>
             </div>
-            <p className="mt-8 text-white/90 text-xs font-semibold px-4 py-1.5 bg-black/60 rounded-full backdrop-blur-md border border-white/10 tracking-wider flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <p className="mt-8 text-white/90 text-xs font-semibold px-4 py-1.5 bg-slate-900/80 rounded-lg border border-white/15 tracking-wider">
               將條碼對準綠色框線
             </p>
           </div>
@@ -476,10 +469,10 @@ export default function ScannerPage() {
 
         {/* Zoom Controls */}
         {isCameraReady && supportsZoom && (
-          <div className="absolute bottom-36 left-0 right-0 px-8 z-20">
-            <div className="max-w-xs mx-auto flex items-center gap-3 bg-black/60 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/10">
-              <span className="text-white/60 text-xs font-bold">1x</span>
-              <input 
+          <div className="absolute bottom-24 left-0 right-0 px-6 z-20">
+            <div className="max-w-xs mx-auto flex items-center gap-3 bg-slate-900/85 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/15">
+              <span className="text-white/70 text-xs font-mono font-bold">1x</span>
+              <input
                 type="range"
                 min="1"
                 max={maxZoom}
@@ -488,94 +481,96 @@ export default function ScannerPage() {
                 onChange={handleZoomChange}
                 className="flex-1 accent-emerald-400 h-1.5 rounded-lg"
               />
-              <span className="text-white/60 text-xs font-bold">{Math.round(maxZoom)}x</span>
+              <span className="text-white/70 text-xs font-mono font-bold">{Math.round(maxZoom)}x</span>
             </div>
           </div>
         )}
- 
+
         {/* Processing Uploaded Image Spinner */}
         {isProcessingFile && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/85 z-[60] backdrop-blur-md">
-             <div className="animate-spin rounded-full h-12 w-12 border-4 border-white/10 border-t-emerald-400 mb-4"></div>
-             <p className="text-white font-bold text-base">正在分析條碼圖片...</p>
-             <p className="text-white/50 text-xs mt-1">請稍候</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-white/10 border-t-emerald-400 mb-4"></div>
+            <p className="text-white font-bold text-base">正在分析條碼圖片...</p>
+            <p className="text-slate-400 text-xs mt-1">請稍候</p>
           </div>
         )}
 
         {/* Camera Starting Spinner */}
         {!isCameraReady && !scannedResult && !errorMsg && !isProcessingFile && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 z-20 p-6 text-center">
-             <div className="animate-spin rounded-full h-12 w-12 border-4 border-white/10 border-t-emerald-400 mb-4"></div>
-             <p className="text-white font-semibold text-sm">相機啟動中...</p>
-             <p className="text-white/40 text-xs mt-1.5">正在連接視訊鏡頭</p>
-             
-             <div className="mt-8 flex flex-col gap-2 w-full max-w-xs">
-               <button 
-                 onClick={() => fileInputRef.current?.click()}
-                 className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-2"
-               >
-                 <Camera className="w-4 h-4" />
-                 改用拍照 / 圖片辨識
-               </button>
-               <button 
-                 onClick={() => setShowManualModal(true)}
-                 className="w-full py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs flex items-center justify-center gap-2"
-               >
-                 <Keyboard className="w-4 h-4 text-emerald-400" />
-                 直接手動輸入條碼
-               </button>
-             </div>
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-white/10 border-t-emerald-400 mb-4"></div>
+            <p className="text-white font-semibold text-sm">相機啟動中...</p>
+            <p className="text-slate-400 text-xs mt-1.5">正在連接視訊鏡頭</p>
+
+            <div className="mt-8 flex flex-col gap-2.5 w-full max-w-xs">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="ds-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold w-full"
+              >
+                <Camera className="w-4 h-4" />
+                改用拍照 / 圖片辨識
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowManualModal(true)}
+                className="ds-btn bg-white/10 hover:bg-white/15 text-white border border-white/15 w-full"
+              >
+                <Keyboard className="w-4 h-4 text-emerald-400" />
+                直接手動輸入條碼
+              </button>
+            </div>
           </div>
         )}
 
         {/* Camera Error / Fallback View */}
         {errorMsg && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/95 z-30 p-6 text-center">
-             <div className="w-14 h-14 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center mb-4 text-amber-400">
-                <AlertCircle className="w-7 h-7" />
-             </div>
-             <h3 className="text-white text-base font-bold mb-1.5">即時鏡頭未啟動</h3>
-             <p className="text-white/60 text-xs max-w-xs leading-relaxed mb-6">
-               {errorMsg}
-             </p>
+            <div className="w-14 h-14 bg-amber-500/15 border border-amber-500/30 rounded-2xl flex items-center justify-center mb-4 text-amber-400">
+              <AlertCircle className="w-7 h-7" />
+            </div>
+            <h3 className="text-white text-base font-bold mb-1.5">即時鏡頭未啟動</h3>
+            <p className="text-slate-300 text-xs max-w-xs leading-relaxed mb-6">
+              {errorMsg}
+            </p>
 
-             <div className="flex flex-col gap-3 w-full max-w-xs">
-                {/* 1. Primary fallback: Native Photo Capture / File Picker */}
-                <button 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-                >
-                  <Camera className="w-5 h-5" />
-                  📷 拍照或選擇條碼照片辨識
-                </button>
+            <div className="flex flex-col gap-2.5 w-full max-w-xs">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="ds-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold w-full"
+              >
+                <Camera className="w-4 h-4" />
+                拍照或選擇條碼照片辨識
+              </button>
 
-                {/* 2. Manual Input */}
-                <button 
-                  onClick={() => setShowManualModal(true)}
-                  className="w-full py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-sm border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-                >
-                  <Keyboard className="w-4 h-4 text-emerald-400" />
-                  ⌨️ 手動輸入條碼 / 商品編號
-                </button>
+              <button
+                type="button"
+                onClick={() => setShowManualModal(true)}
+                className="ds-btn bg-white/10 hover:bg-white/15 text-white border border-white/15 w-full"
+              >
+                <Keyboard className="w-4 h-4 text-emerald-400" />
+                手動輸入條碼 / 商品編號
+              </button>
 
-                {/* 3. Retry Camera */}
-                <button 
-                  onClick={() => {
-                    setErrorMsg(null);
-                    setRetryCount(c => c + 1);
-                  }}
-                  className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-xl text-xs flex items-center justify-center gap-1.5 border border-white/5"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  重試開啟相機鏡頭
-                </button>
-             </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setRetryCount(c => c + 1);
+                }}
+                className="ds-btn bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 w-full"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                重試開啟相機鏡頭
+              </button>
+            </div>
           </div>
         )}
 
         {/* Photo decode non-blocking error banner */}
         {photoErrorMsg && (
-          <div className="absolute top-4 left-4 right-4 max-w-md mx-auto bg-slate-900/95 border border-rose-500/40 text-rose-100 rounded-2xl p-3.5 shadow-2xl z-40 flex items-start gap-2.5 backdrop-blur-md">
+          <div className="absolute top-4 left-4 right-4 max-w-md mx-auto bg-slate-900/95 border border-rose-500/40 text-rose-100 rounded-xl p-3.5 shadow-xl z-40 flex items-start gap-2.5">
             <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
             <div className="flex-1 text-xs leading-relaxed">
               <div className="font-bold text-rose-200 mb-0.5">照片條碼辨識未成功</div>
@@ -584,7 +579,7 @@ export default function ScannerPage() {
             <button
               type="button"
               onClick={() => setPhotoErrorMsg(null)}
-              className="p-1 text-rose-300 hover:text-white rounded-lg"
+              className="ds-icon-btn text-rose-300 hover:text-white"
               aria-label="關閉提示"
             >
               <X className="w-4 h-4" />
@@ -594,40 +589,43 @@ export default function ScannerPage() {
 
         {/* Scan Success Toast */}
         {scannedResult && (
-          <div className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 font-bold px-6 py-3 rounded-full shadow-2xl z-30 flex items-center gap-2 animate-in fade-in zoom-in">
-             <CheckCircle2 className="w-5 h-5" />
-             <span>成功辨識: {scannedResult}</span>
+          <div className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 font-bold px-5 py-3 rounded-xl shadow-2xl z-30 flex items-center gap-2 whitespace-nowrap">
+            <CheckCircle2 className="w-5 h-5" />
+            <span>成功辨識: {scannedResult}</span>
           </div>
         )}
-        
+
         {/* Bottom Actions Toolbar */}
         {isCameraReady && !errorMsg && (
-          <div className="absolute bottom-6 left-0 right-0 flex flex-col items-center gap-3 z-20 px-6">
-             <button 
-               onClick={() => fileInputRef.current?.click()}
-               className="w-full max-w-xs py-3 bg-slate-900/90 hover:bg-slate-800 text-white font-semibold rounded-xl border border-white/15 backdrop-blur-md active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg text-sm"
-             >
-                <Camera className="w-4 h-4 text-emerald-400" />
-                <span>拍照上傳辨識</span>
-             </button>
+          <div className="absolute bottom-6 left-0 right-0 flex flex-col items-center gap-3 z-20 px-6 pb-safe">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="ds-btn w-full max-w-xs bg-slate-900/90 hover:bg-slate-800 text-white border border-white/20 backdrop-blur-md shadow-lg"
+            >
+              <Camera className="w-4 h-4 text-emerald-400" />
+              <span>拍照上傳辨識</span>
+            </button>
           </div>
         )}
       </div>
 
-      {/* Manual Input Dialog Modal */}
+      {/* Manual Input Dialog Modal (Dual-theme + Dual-device bottom-sheet/centered) */}
       {showManualModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl w-full max-w-md p-5 shadow-2xl flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="ds-modal-backdrop">
+          <div className="ds-modal-panel max-w-md p-4 md:p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
               <div className="flex items-center gap-2">
-                <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400">
+                <div className="p-2 bg-emerald-500/12 rounded-xl text-emerald-600 dark:text-emerald-400">
                   <Keyboard className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-white text-base">輸入條碼或商品編號</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-base">輸入條碼或商品編號</h3>
               </div>
-              <button 
+              <button
+                type="button"
                 onClick={() => setShowManualModal(false)}
-                className="p-1.5 text-white/50 hover:text-white rounded-lg"
+                className="ds-icon-btn ds-btn-ghost"
+                aria-label="關閉"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -635,29 +633,29 @@ export default function ScannerPage() {
 
             <form onSubmit={handleManualSubmit} className="mt-4">
               <div className="relative">
-                <input 
+                <input
                   type="text"
                   autoFocus
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   placeholder="請輸入條碼、商品 ID 或名稱關鍵字..."
-                  className="w-full bg-slate-950 border border-white/20 rounded-xl pl-10 pr-4 py-3 text-white placeholder-white/40 focus:outline-none focus:border-emerald-400 text-sm font-mono"
+                  className="ds-input !pl-10 font-mono"
                 />
-                <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-3.5" />
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
 
               <div className="flex gap-2 mt-3">
                 <button
                   type="submit"
                   disabled={!manualCode.trim()}
-                  className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:pointer-events-none text-slate-950 font-bold rounded-xl text-sm transition-colors"
+                  className="ds-btn flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                 >
                   確認帶入
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowManualModal(false)}
-                  className="px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm"
+                  className="ds-btn ds-btn-secondary"
                 >
                   取消
                 </button>
@@ -665,37 +663,39 @@ export default function ScannerPage() {
             </form>
 
             {/* Quick Product Suggestions */}
-            <div className="mt-4 flex-1 overflow-y-auto min-h-0 border-t border-white/10 pt-3">
-              <p className="text-[11px] text-white/50 font-semibold mb-2 flex items-center gap-1">
+            <div className="mt-4 flex-1 overflow-y-auto min-h-0 border-t border-[var(--border-hairline)] pt-3 pb-safe">
+              <p className="text-xs text-[var(--text-secondary)] font-semibold mb-2 flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5" />
                 <span>現有庫存商品快速選擇 ({filteredProducts.length})：</span>
               </p>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1 custom-scrollbar">
                 {filteredProducts.map(p => (
                   <button
                     key={p.product_id}
                     type="button"
                     onClick={() => handleSelectProduct(p)}
-                    className="w-full text-left p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition-colors flex items-center justify-between group"
+                    className="w-full text-left p-2.5 rounded-xl ds-panel-elevated hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between group"
                   >
                     <div className="min-w-0 flex-1 mr-2">
-                      <p className="text-xs font-bold text-white truncate group-hover:text-emerald-400">
+                      <p className="text-xs font-bold text-[var(--text-primary)] truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
                         {p.name}
                       </p>
-                      <p className="text-[11px] text-white/50 font-mono mt-0.5 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5 truncate">
                         ID: {p.product_id} {p.barcode ? `| 條碼: ${p.barcode}` : ''}
                       </p>
                       <div className="mt-1">
                         <ProductSpecStockBadges product={p} size="xs" />
                       </div>
                     </div>
-                    <span className="text-[11px] px-2 py-0.5 bg-emerald-500/10 text-emerald-400 rounded-md font-semibold shrink-0">
+                    <span className="text-[11px] px-2 py-1 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded-md font-semibold shrink-0">
                       選擇
                     </span>
                   </button>
                 ))}
                 {filteredProducts.length === 0 && (
-                  <p className="text-center py-4 text-xs text-white/40">查無相符商品，可直接點擊確認帶入自訂編號</p>
+                  <p className="text-center py-4 text-xs text-[var(--text-muted)]">
+                    查無相符商品，可直接點擊確認帶入自訂編號
+                  </p>
                 )}
               </div>
             </div>

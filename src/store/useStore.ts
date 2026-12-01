@@ -1061,6 +1061,25 @@ export const sanitizeCellImageUrlsForCloud = (raw?: string): { cleanUrl: string;
   };
 };
 
+export const mergeImageUrlStrings = (...parts: Array<string | undefined>): string => {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    String(part)
+      .split('\n')
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .forEach((url) => {
+        if (!seen.has(url)) {
+          seen.add(url);
+          ordered.push(url);
+        }
+      });
+  }
+  return ordered.join('\n');
+};
+
 const normalizeDateOnlyForCompare = (val?: any): string => {
   const s = String(val ?? '').trim();
   if (!s) return '';
@@ -1510,9 +1529,12 @@ export const mergeAndProtectPurchaseOrders = (
       invoiceNumber = local.invoice_number.trim();
     }
 
-    // Protection: If remote has no invoice_image_url, but local has one, preserve local!
+    // Protection: If remote lacks invoice_image_url (e.g. legacy sheet without column) and local has one, preserve local,
+    // EXCEPT when remote explicitly returned the field as empty with a strictly newer timestamp (cross-device photo clear).
+    const hasRemoteImageField = remote.invoice_image_url !== undefined;
+    const isRemoteStrictlyNewer = remoteUpdatedMs > 0 && localUpdatedMs > 0 && remoteUpdatedMs > localUpdatedMs;
     let invoiceImageUrl = remote.invoice_image_url || '';
-    if (!invoiceImageUrl && local && local.invoice_image_url) {
+    if (!invoiceImageUrl && local && local.invoice_image_url && !(hasRemoteImageField && isRemoteStrictlyNewer)) {
       invoiceImageUrl = local.invoice_image_url;
     }
 
@@ -2503,7 +2525,7 @@ interface AppState {
   setTransactionsPageState: (state: Partial<AppState['transactionsPageState']>) => void;
 
   reportsPageState: {
-    activeTab: 'dashboard' | 'list' | 'paused';
+    activeTab: 'dashboard' | 'hot' | 'list' | 'paused';
     pausedFilterStatus?: 'all' | 'out_of_stock' | 'discontinued';
     pausedSearchTerm?: string;
   };
@@ -6359,17 +6381,29 @@ export const useStore = create<AppState>((set, get) => ({
     if (!validation.valid) {
       return { success: false, error: validation.error || '尚未設定 Google Apps Script 網址，無法上傳雲端硬碟' };
     }
+    const cleanPayload = String(base64Data || '').trim();
+    if (!cleanPayload) {
+      return { success: false, error: '圖片資料為空，無法上傳' };
+    }
     try {
       const res = await gasFetch(buildGasActionUrl(validation.normalizedUrl, 'uploadInvoiceImage'), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        timeoutMs: 45000,
         body: JSON.stringify({
-          imageBase64: base64Data,
+          imageBase64: cleanPayload,
           fileName: fileName || `Invoice_${Date.now()}.jpg`
         })
       });
       if (res.ok) {
-        const data = await res.json();
+        const resText = await res.text();
+        const { parsed: data, isHtml } = parseGasJsonText(resText);
+        if (isHtml) {
+          return {
+            success: false,
+            error: 'Apps Script 回傳了網頁而非 JSON（請確認部署權限為「所有人」並已重新部署最新版腳本）'
+          };
+        }
         if (data && data.success && (data.url || data.viewUrl)) {
           return {
             success: true,
@@ -6378,12 +6412,25 @@ export const useStore = create<AppState>((set, get) => ({
             fileId: data.fileId
           };
         }
-        return { success: false, error: data?.error || '雲端硬碟未回傳有效連結' };
+        const rawErr = String(data?.error || '').trim();
+        if (rawErr.includes('Unknown action')) {
+          return {
+            success: false,
+            error: '目前部署的 Google Apps Script 尚未支援單據上傳（請至「後端代碼與文件」複製最新腳本並重新部署為新版本）'
+          };
+        }
+        return { success: false, error: rawErr || '雲端硬碟未回傳有效連結' };
       }
       return { success: false, error: `圖片上傳伺服器回應異常 (HTTP ${res.status})` };
     } catch (err: any) {
       console.warn("Upload image to drive failed:", err);
-      return { success: false, error: err?.message || '網路異常，無法上傳單據圖片至 Google Drive' };
+      const isTimeout = err?.name === 'AbortError';
+      return {
+        success: false,
+        error: isTimeout
+          ? '單據圖片上傳逾時（請檢查網路連線，或減少單次上傳照片尺寸/張數後重試）'
+          : (err?.message || '網路異常，無法上傳單據圖片至 Google Drive')
+      };
     }
   },
 
@@ -6399,9 +6446,10 @@ export const useStore = create<AppState>((set, get) => ({
 
     if (validItems.length === 0) {
       if (targetPO && is_close_remaining_po) {
+        const mergedPhotoUrls = mergeImageUrlStrings(targetPO.invoice_image_url, invoice_image_url);
         await updatePurchaseOrder(targetPO.po_id, {
           status: 'completed',
-          invoice_image_url: invoice_image_url || targetPO.invoice_image_url,
+          invoice_image_url: mergedPhotoUrls,
           ...(invoice_number ? { invoice_number } : {})
         }, { skipOverwriteTransactions: true, isAutoStockIn: true, keepManualOverride: true });
         showToast(`✅ 採購單 ${targetPO.po_id} 已結案（無新增入庫品項）`);
@@ -6535,7 +6583,7 @@ export const useStore = create<AppState>((set, get) => ({
       await updatePurchaseOrder(targetPO.po_id, {
         status: newStatus,
         items: updatedItems,
-        invoice_image_url: invoice_image_url || targetPO.invoice_image_url,
+        invoice_image_url: mergeImageUrlStrings(targetPO.invoice_image_url, invoice_image_url),
         ...(invoice_number ? { invoice_number } : {})
       }, {
         skipOverwriteTransactions: true,
@@ -6672,3 +6720,119 @@ export const getOnOrderStockQty = (purchaseOrders: PurchaseOrder[], productId: s
   });
   return count;
 };
+
+export interface OnOrderLookup {
+  getQty: (productId: string, specification?: string) => number;
+  getActivePoCount: (productId: string) => number;
+}
+
+/**
+ * Builds a single-pass pre-indexed on-order lookup so list/table views
+ * reconcile PurchaseOrders x Transactions ONCE instead of N * Specs times.
+ */
+export const createOnOrderLookup = (
+  purchaseOrders: PurchaseOrder[],
+  transactions?: Transaction[]
+): OnOrderLookup => {
+  if (!purchaseOrders || purchaseOrders.length === 0) {
+    return { getQty: () => 0, getActivePoCount: () => 0 };
+  }
+
+  const pos = transactions
+    ? reconcilePurchaseOrdersWithTransactions(purchaseOrders, transactions)
+    : purchaseOrders;
+
+  type IndexedBucket = {
+    poIds: Set<string>;
+    entries: Array<{ poId: string; itemSpec: string; remaining: number; isSoleItemInPo: boolean }>;
+  };
+
+  const bucketsByKey = new Map<string, IndexedBucket>();
+
+  const pushBucket = (key: string, poId: string, itemSpec: string, remaining: number, isSoleItemInPo: boolean) => {
+    if (!key) return;
+    let bucket = bucketsByKey.get(key);
+    if (!bucket) {
+      bucket = { poIds: new Set<string>(), entries: [] };
+      bucketsByKey.set(key, bucket);
+    }
+    if (remaining > 0) {
+      bucket.poIds.add(poId);
+      bucket.entries.push({ poId, itemSpec, remaining, isSoleItemInPo });
+    }
+  };
+
+  pos.forEach(po => {
+    if (!isPurchaseOrderPendingOrPartial(po.status)) return;
+    const poId = String(po.po_id || '');
+    const itemsList = Array.isArray(po.items) && po.items.length > 0 ? po.items : [(po as any)];
+
+    const countByKey = new Map<string, number>();
+    itemsList.forEach(item => {
+      const itemPid = String(item.product_id || '').trim().toLowerCase();
+      const itemName = String(item.name || item.product_name || (item as any)['商品名稱'] || '').trim().toLowerCase();
+      if (itemPid) countByKey.set(itemPid, (countByKey.get(itemPid) || 0) + 1);
+      if (itemName && itemName !== itemPid) countByKey.set(itemName, (countByKey.get(itemName) || 0) + 1);
+    });
+
+    itemsList.forEach(item => {
+      const itemPid = String(item.product_id || '').trim().toLowerCase();
+      const itemName = String(item.name || item.product_name || (item as any)['商品名稱'] || '').trim().toLowerCase();
+      const itemSpec = String(item.specification || (item as any)['規格'] || '').trim();
+      const ordered = Number(
+        item.ordered_quantity ?? (item as any).order_quantity ?? (item as any).quantity ?? (item as any)['採購數量'] ?? (item as any)['訂購數量'] ?? 0
+      );
+      const received = Number(
+        item.received_quantity ?? (item as any).delivered_quantity ?? (item as any)['已到貨數量'] ?? (item as any)['已收數量'] ?? 0
+      );
+      const remaining = Math.max(0, ordered - received);
+      if (remaining <= 0) return;
+
+      if (itemPid) {
+        pushBucket(itemPid, poId, itemSpec, remaining, (countByKey.get(itemPid) || 0) === 1);
+      }
+      if (itemName && itemName !== itemPid) {
+        pushBucket(itemName, poId, itemSpec, remaining, (countByKey.get(itemName) || 0) === 1);
+      }
+    });
+  });
+
+  const getQty = (productId: string, specification?: string): number => {
+    const cleanPid = String(productId || '').trim().toLowerCase();
+    if (!cleanPid) return 0;
+    const bucket = bucketsByKey.get(cleanPid);
+    if (!bucket || bucket.entries.length === 0) return 0;
+
+    const cleanTargetSpec =
+      specification !== undefined && specification !== null ? String(specification).trim() : undefined;
+
+    let count = 0;
+    for (const entry of bucket.entries) {
+      let matchSpec = false;
+      if (cleanTargetSpec === undefined) {
+        matchSpec = true;
+      } else if (cleanTargetSpec === '__UNSPECIFIED__') {
+        matchSpec = !entry.itemSpec || GENERIC_SPEC_LABELS.has(entry.itemSpec.toLowerCase());
+      } else if (cleanTargetSpec === '') {
+        matchSpec = !entry.itemSpec || entry.isSoleItemInPo || isSpecificationMatch(entry.itemSpec, '');
+      } else {
+        if (isSpecificationMatch(entry.itemSpec, cleanTargetSpec)) {
+          matchSpec = true;
+        } else if (!entry.itemSpec && entry.isSoleItemInPo) {
+          matchSpec = true;
+        }
+      }
+      if (matchSpec) count += entry.remaining;
+    }
+    return count;
+  };
+
+  const getActivePoCount = (productId: string): number => {
+    const cleanPid = String(productId || '').trim().toLowerCase();
+    if (!cleanPid) return 0;
+    return bucketsByKey.get(cleanPid)?.poIds.size || 0;
+  };
+
+  return { getQty, getActivePoCount };
+};
+

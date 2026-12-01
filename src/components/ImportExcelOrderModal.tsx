@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { Product } from '../lib/db';
-import { 
-  FileSpreadsheet, Upload, X, CheckCircle2, AlertCircle, 
-  Download, ArrowRight, Layers, DollarSign, Package, Check, RefreshCw,
-  Clipboard, HelpCircle, ArrowUpDown, ChevronDown, CheckCheck, Sparkles,
-  Search, Trash2, Edit2
+import {
+  FileSpreadsheet, Upload, X, CheckCircle2, AlertCircle,
+  Download, Layers, DollarSign, Package, Check, RefreshCw,
+  Clipboard, ArrowUpDown, ChevronDown, Sparkles, Trash2
 } from 'lucide-react';
 
 export interface ParsedExcelOrderItem {
@@ -43,22 +42,18 @@ interface ImportExcelOrderModalProps {
   showToast: (msg: string) => void;
 }
 
-// Helper to clean numbers from strings like "$ 1,200", "15 pcs", "NT$300", "２０"
 const cleanNumber = (val: any, fallback = 0): number => {
   if (val === null || val === undefined) return fallback;
   if (typeof val === 'number') return isNaN(val) ? fallback : val;
-  
+
   let str = String(val).trim();
-  // Normalize full-width digits
   str = str.replace(/[\uff10-\uff19]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
-  // Remove currency, spaces, comma, unit labels
   str = str.replace(/[$,¥NTnt元件個箱組套包支把袋盒PCSkgKGpcs\s]/g, '');
-  
+
   const num = parseFloat(str);
   return isNaN(num) ? fallback : num;
 };
 
-// Parser for multi-line shipment details in a single cell or text lines (e.g. "經典研磨咖啡豆 227g *5包")
 interface ParsedShipmentDetailLine {
   name: string;
   specification: string;
@@ -68,8 +63,7 @@ interface ParsedShipmentDetailLine {
 
 const parseShipmentDetailLines = (text: string): ParsedShipmentDetailLine[] => {
   if (!text || typeof text !== 'string') return [];
-  
-  // Split by line breaks, semicolons or bullet points
+
   const rawLines = text.split(/\r?\n|;/).map(l => l.trim()).filter(Boolean);
   const results: ParsedShipmentDetailLine[] = [];
 
@@ -77,27 +71,21 @@ const parseShipmentDetailLines = (text: string): ParsedShipmentDetailLine[] => {
     let line = rawLine.trim();
     if (!line) continue;
 
-    // Filter out title headers if copied along
     if (line === '出貨明細' || line === '商品明細' || line === '明細' || line.startsWith('===') || line.startsWith('---')) {
       continue;
     }
 
-    // 1. Extract Quantity (e.g. *1個, *10個, *2個, x1, * 10, 10個, 2台, 1件)
     let qty = 1;
-    
-    // Pattern A: Asterisk or X followed by number: "*1個", "* 10 個", "x2", "*5"
     const starQtyMatch = line.match(/[*xX×]\s*(\d+)(?:\s*[個件台支入組袋箱套把包盒雙本條塊份PCSpcsPCS])?/i);
     if (starQtyMatch && starQtyMatch[1]) {
       qty = parseInt(starQtyMatch[1], 10) || 1;
       line = line.replace(starQtyMatch[0], '').trim();
     } else {
-      // Pattern B: Trailing number with unit, e.g. " 10個", " 2台", " 1件"
       const endQtyMatch = line.match(/\s+(\d+)\s*[個件台支入組袋箱套把包盒雙本條塊份PCSpcsPCS]$/i);
       if (endQtyMatch && endQtyMatch[1]) {
         qty = parseInt(endQtyMatch[1], 10) || 1;
         line = line.slice(0, line.lastIndexOf(endQtyMatch[0])).trim();
       } else {
-        // Pattern C: Trailing pure number separated by space, e.g. "品名型號 10"
         const trailingNumMatch = line.match(/\s+(\d+)$/);
         if (trailingNumMatch && trailingNumMatch[1]) {
           const possibleQty = parseInt(trailingNumMatch[1], 10);
@@ -109,12 +97,10 @@ const parseShipmentDetailLines = (text: string): ParsedShipmentDetailLine[] => {
       }
     }
 
-    // 2. Extract Specification (e.g. 【夜霧灰】, 【白色】, [黑色], (紅色))
     let spec = '';
     const bracketMatch = line.match(/【([^】]+)】|\[([^\]]+)\]|\(([^\)]+)\)|（([^）]+)）/);
     if (bracketMatch) {
       spec = (bracketMatch[1] || bracketMatch[2] || bracketMatch[3] || bracketMatch[4] || '').trim();
-      // Also keep the clean brackets or clean string for matching
     }
 
     const finalName = line.trim();
@@ -144,13 +130,11 @@ export default function ImportExcelOrderModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Workbook data
   const [workbook, setWorkbook] = useState<XLSX.WorkBook | null>(null);
   const [sheetNames, setSheetNames] = useState<string[]>([]);
   const [selectedSheet, setSelectedSheet] = useState<string>('');
   const [rawSheetRows, setRawSheetRows] = useState<any[][]>([]);
 
-  // Column mapping states
   const [showAdvancedMapping, setShowAdvancedMapping] = useState(false);
   const [startRowIndex, setStartRowIndex] = useState<number>(1);
   const [nameColIndex, setNameColIndex] = useState<number>(-1);
@@ -160,9 +144,8 @@ export default function ImportExcelOrderModal({
   const [skuColIndex, setSkuColIndex] = useState<number>(-1);
   const [vendorColIndex, setVendorColIndex] = useState<number>(-1);
   const [noteColIndex, setNoteColIndex] = useState<number>(-1);
-  const [detailColIndex, setDetailColIndex] = useState<number>(-1); // For "出貨明細" multi-line column
+  const [detailColIndex, setDetailColIndex] = useState<number>(-1);
 
-  // Parsed Items
   const [parsedItems, setParsedItems] = useState<ParsedExcelOrderItem[]>([]);
   const [detectedVendor, setDetectedVendor] = useState<{ vendor_id: string; vendor_name: string } | undefined>(undefined);
   const [detectedExpectedDate, setDetectedExpectedDate] = useState<string | undefined>(undefined);
@@ -170,12 +153,9 @@ export default function ImportExcelOrderModal({
   const [applyDate, setApplyDate] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Paste text state
   const [pastedText, setPastedText] = useState('');
-
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Reset when modal is reopened
   useEffect(() => {
     if (isOpen) {
       setErrorMessage(null);
@@ -184,7 +164,6 @@ export default function ImportExcelOrderModal({
 
   if (!isOpen) return null;
 
-  // Header keyword mappings
   const DETAIL_KEYWORDS = ['出貨明細', '出貨品項', '訂貨明細', '出貨內容', '出貨商品', '訂購明細', '出貨項目', '品項明細', '商品明細', '明細', '訂單明細'];
   const NAME_KEYWORDS = ['品名', '商品名稱', '商品品名', '產品名稱', '商品', '名稱', '項目', '品項', '內容', '產品', '貨品', '說明', 'item', 'description', 'product', 'title', 'name', 'desc'];
   const SPEC_KEYWORDS = ['規格', '規格名稱', '款式', '顏色', '型號', '尺寸', '選項', '顏色尺寸', '款式規格', '規格/顏色', '型號/規格', 'spec', 'specification', 'model', 'option', 'size', 'color'];
@@ -205,14 +184,12 @@ export default function ImportExcelOrderModal({
     });
   };
 
-  // Match a product from system product list using multiple smart strategies
   const matchProductFromSystem = (rawName: string, rawSpec: string, rawSku: string): Product | undefined => {
     if (!products || products.length === 0) return undefined;
 
-    // Strategy 1: SKU or Barcode exact match
     if (rawSku) {
-      const p = products.find(prod => 
-        prod.product_id.toLowerCase() === rawSku.toLowerCase() || 
+      const p = products.find(prod =>
+        prod.product_id.toLowerCase() === rawSku.toLowerCase() ||
         (prod.barcode && prod.barcode.trim() === rawSku.trim())
       );
       if (p) return p;
@@ -222,7 +199,6 @@ export default function ImportExcelOrderModal({
 
     const cleanRawName = rawName.trim().toLowerCase().replace(/[\s_\-()（）\[\]【】]/g, '');
 
-    // Strategy 2: Exact Name + Spec
     let p = products.find(prod => {
       const prodName = prod.name.trim().toLowerCase();
       const nameEqual = prodName === rawName.trim().toLowerCase();
@@ -234,17 +210,14 @@ export default function ImportExcelOrderModal({
     });
     if (p) return p;
 
-    // Strategy 3: Exact Name
     p = products.find(prod => prod.name.trim().toLowerCase() === rawName.trim().toLowerCase());
     if (p) return p;
 
-    // Strategy 4: Model/SKU substring in product name or ID (e.g. MS-A02, KAD-SD2652, KFC-SD2549, KPK-LN213G, FT-1801, XYFYK1513W, EX-001SS, CT-B301DL)
-    // Extract potential model numbers like "MS-A02", "KAD-SD2652", "KFC-SD2549"
     const modelMatches = rawName.match(/[A-Za-z0-9]+-[A-Za-z0-9]+|[A-Za-z]{2,}\d{3,}/g);
     if (modelMatches && modelMatches.length > 0) {
       for (const m of modelMatches) {
         const cleanM = m.toLowerCase().trim();
-        p = products.find(prod => 
+        p = products.find(prod =>
           prod.product_id.toLowerCase().includes(cleanM) ||
           prod.name.toLowerCase().includes(cleanM) ||
           (prod.specification && prod.specification.toLowerCase().includes(cleanM))
@@ -253,14 +226,12 @@ export default function ImportExcelOrderModal({
       }
     }
 
-    // Strategy 5: Product name inclusion
     p = products.find(prod => {
       const prodNameClean = prod.name.trim().toLowerCase().replace(/[\s_\-()（）\[\]【】]/g, '');
       return cleanRawName.includes(prodNameClean) || prodNameClean.includes(cleanRawName);
     });
     if (p) return p;
 
-    // Strategy 6: Fuzzy key terms match (brand + key words)
     const words = rawName.split(/[\s,，、/]+/).filter(w => w.length >= 2);
     if (words.length >= 2) {
       p = products.find(prod => {
@@ -274,7 +245,6 @@ export default function ImportExcelOrderModal({
     return undefined;
   };
 
-  // Build items from current column mappings and rows
   const generateItemsFromRows = (
     rows: any[][],
     sRow: number,
@@ -293,7 +263,6 @@ export default function ImportExcelOrderModal({
     let detectedVendorName = '';
     let detectedDateStr = '';
 
-    // Check source file name for vendor & date (e.g. "供應商(出貨表) 2026.8.31.xlsx")
     if (sourceFileName) {
       const vNameMatch = sourceFileName.match(/(?:[XxX×]\s*([^\s.()（）_]+))|([^\s.()（）_]+(?=\(出貨表\)))/);
       if (vNameMatch && (vNameMatch[1] || vNameMatch[2])) {
@@ -305,7 +274,6 @@ export default function ImportExcelOrderModal({
       }
     }
 
-    // Scan top header and meta rows for vendor or date
     for (let r = 0; r < Math.min(sRow + 3, rows.length); r++) {
       const row = rows[r];
       if (!Array.isArray(row)) continue;
@@ -335,15 +303,12 @@ export default function ImportExcelOrderModal({
 
       const rawRowVendor = vCol >= 0 ? String(row[vCol] || '').trim() : '';
       if (!detectedVendorName && rawRowVendor) {
-        // Extract vendor name from raw row
         detectedVendorName = rawRowVendor;
       }
 
-      // Check if this row uses the "出貨明細" multi-line detail format (like the uploaded supplier template)
       const detailCellText = dCol >= 0 ? String(row[dCol] || '').trim() : '';
       const nameCellText = nCol >= 0 ? String(row[nCol] || '').trim() : '';
 
-      // If detailCol is set or nameCol has multi-line formatted items with *1個
       const isMultiLineDetail = (dCol >= 0 && detailCellText) || (nameCellText.includes('\n') && (nameCellText.includes('*') || nameCellText.includes('個')));
 
       if (isMultiLineDetail) {
@@ -354,9 +319,9 @@ export default function ImportExcelOrderModal({
         for (let lIdx = 0; lIdx < parsedLines.length; lIdx++) {
           const line = parsedLines[lIdx];
           const matchedProd = matchProductFromSystem(line.name, line.specification, '');
-          
-          const finalProductId = matchedProd 
-            ? matchedProd.product_id 
+
+          const finalProductId = matchedProd
+            ? matchedProd.product_id
             : `PO_IMP_${timestamp.toString().slice(-6)}_${items.length + 1}`;
           const finalName = matchedProd ? matchedProd.name : line.name;
           const finalSpec = line.specification || matchedProd?.specification || '';
@@ -377,7 +342,6 @@ export default function ImportExcelOrderModal({
         continue;
       }
 
-      // Standard single-row column mapping
       const rawName = nCol >= 0 ? String(row[nCol] || '').trim() : '';
       const rawSpec = sCol >= 0 ? String(row[sCol] || '').trim() : '';
       const rawQty = qCol >= 0 ? cleanNumber(row[qCol], 1) : 1;
@@ -385,18 +349,16 @@ export default function ImportExcelOrderModal({
       const rawSku = skuCol >= 0 ? String(row[skuCol] || '').trim() : '';
       const rawNote = ntCol >= 0 ? String(row[ntCol] || '').trim() : '';
 
-      // Skip empty or summary rows
       if (!rawName && !rawSku) continue;
       if (rawName.includes('合計') || rawName.includes('總計') || rawName.toLowerCase() === 'total' || rawName === '小計') continue;
 
       const validQty = rawQty <= 0 ? 1 : Math.round(rawQty);
       const validCost = rawCost < 0 ? 0 : rawCost;
 
-      // Smart match against system products
       const matchedProduct = matchProductFromSystem(rawName, rawSpec, rawSku);
 
-      const finalProductId = matchedProduct 
-        ? matchedProduct.product_id 
+      const finalProductId = matchedProduct
+        ? matchedProduct.product_id
         : (rawSku || `PO_IMP_${timestamp.toString().slice(-6)}_${items.length + 1}`);
       const finalName = matchedProduct ? matchedProduct.name : (rawName || rawSku);
       const finalSpec = rawSpec || matchedProduct?.specification || '';
@@ -416,9 +378,8 @@ export default function ImportExcelOrderModal({
     }
 
     if (detectedVendorName) {
-      // Normalize vendor name if formatted with vendor code prefix
       const cleanVName = detectedVendorName.replace(/^A\d+[-_]/, '').trim();
-      const found = allKnownVendors.find(v => 
+      const found = allKnownVendors.find(v =>
         v.vendor_name.toLowerCase() === detectedVendorName.toLowerCase() ||
         v.vendor_name.toLowerCase() === cleanVName.toLowerCase() ||
         v.vendor_id.toLowerCase() === detectedVendorName.toLowerCase() ||
@@ -439,7 +400,6 @@ export default function ImportExcelOrderModal({
     setParsedItems(items);
   };
 
-  // Analyze raw rows to auto-detect header, vendor, shipment details, and column mappings
   const analyzeRowsAndMapColumns = (rows: any[][], sourceFileName: string = '') => {
     if (!rows || rows.length === 0) {
       setErrorMessage('工作表沒有可讀取的資料列！');
@@ -453,9 +413,9 @@ export default function ImportExcelOrderModal({
       const row = rows[r];
       if (!Array.isArray(row)) continue;
       const rowStrings = row.map(cell => String(cell || '').trim());
-      
+
       let matches = 0;
-      if (matchColIndex(rowStrings, DETAIL_KEYWORDS) >= 0) matches += 6; // High priority for "出貨明細"
+      if (matchColIndex(rowStrings, DETAIL_KEYWORDS) >= 0) matches += 6;
       if (matchColIndex(rowStrings, NAME_KEYWORDS) >= 0) matches += 3;
       if (matchColIndex(rowStrings, QTY_KEYWORDS) >= 0) matches += 3;
       if (matchColIndex(rowStrings, SPEC_KEYWORDS) >= 0) matches += 2;
@@ -469,13 +429,12 @@ export default function ImportExcelOrderModal({
       }
     }
 
-    // Fallback if no header row clearly detected
     if (headerRowIndex === -1) {
       headerRowIndex = 0;
     }
 
     const headers = rows[headerRowIndex]?.map(cell => String(cell || '').trim()) || [];
-    
+
     let dCol = matchColIndex(headers, DETAIL_KEYWORDS);
     let nCol = matchColIndex(headers, NAME_KEYWORDS);
     let sCol = matchColIndex(headers, SPEC_KEYWORDS);
@@ -485,12 +444,10 @@ export default function ImportExcelOrderModal({
     let vCol = matchColIndex(headers, VENDOR_KEYWORDS);
     let ntCol = matchColIndex(headers, NOTE_KEYWORDS);
 
-    // If "出貨明細" found (as in the uploaded supplier image where Column F is "出貨明細")
     if (dCol >= 0 && nCol === -1) {
       nCol = dCol;
     }
 
-    // Check if any column in data rows contains multi-line shipment details (e.g. *1個)
     if (dCol === -1) {
       for (let c = 0; c < headers.length; c++) {
         const sampleCell = String(rows[headerRowIndex + 1]?.[c] || '');
@@ -502,7 +459,6 @@ export default function ImportExcelOrderModal({
       }
     }
 
-    // Heuristic fallbacks if columns not found by name
     if (nCol === -1 && dCol === -1 && headers.length > 0) {
       nCol = 0;
     }
@@ -536,7 +492,7 @@ export default function ImportExcelOrderModal({
   const handleProcessWorkbook = (wb: XLSX.WorkBook, preferredSheet?: string, sourceFileName: string = '') => {
     setWorkbook(wb);
     setSheetNames(wb.SheetNames);
-    
+
     const targetSheet = preferredSheet || wb.SheetNames[0];
     setSelectedSheet(targetSheet);
 
@@ -546,7 +502,6 @@ export default function ImportExcelOrderModal({
       return;
     }
 
-    // Convert sheet to array of arrays
     const rows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
     setRawSheetRows(rows);
     analyzeRowsAndMapColumns(rows, sourceFileName);
@@ -570,9 +525,8 @@ export default function ImportExcelOrderModal({
 
     try {
       const buffer = await uploadedFile.arrayBuffer();
-      // Read with type array which works for xlsx, xls, csv, etc.
       const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
-      
+
       if (!wb.SheetNames || wb.SheetNames.length === 0) {
         throw new Error('此試算表檔案內沒有任何工作表！');
       }
@@ -581,7 +535,6 @@ export default function ImportExcelOrderModal({
       showToast('🎉 已成功讀取並解析 Excel 訂單檔案！');
     } catch (err: any) {
       console.error('Excel parse error:', err);
-      // Fallback try reading as text CSV/TSV
       try {
         const text = await uploadedFile.text();
         const wb = XLSX.read(text, { type: 'string' });
@@ -612,16 +565,15 @@ export default function ImportExcelOrderModal({
 
     try {
       const text = pastedText.trim();
-      
-      // Check if text is direct multi-line shipment details (e.g. "經典原味奶茶 500ml *20瓶")
+
       if (text.includes('*') || text.includes('個') || text.includes('台') || text.includes('件')) {
         const parsedLines = parseShipmentDetailLines(text);
         if (parsedLines.length > 0) {
           const timestamp = Date.now();
           const items: ParsedExcelOrderItem[] = parsedLines.map((line, idx) => {
             const matchedProd = matchProductFromSystem(line.name, line.specification, '');
-            const finalProductId = matchedProd 
-              ? matchedProd.product_id 
+            const finalProductId = matchedProd
+              ? matchedProd.product_id
               : `PO_IMP_${timestamp.toString().slice(-6)}_${idx + 1}`;
             const finalName = matchedProd ? matchedProd.name : line.name;
             const finalSpec = line.specification || matchedProd?.specification || '';
@@ -650,7 +602,6 @@ export default function ImportExcelOrderModal({
         }
       }
 
-      // XLSX can read tab-separated or csv text directly
       const wb = XLSX.read(pastedText, { type: 'string' });
       if (!wb.SheetNames || wb.SheetNames.length === 0) {
         throw new Error('無法解析貼上的表格文字');
@@ -697,7 +648,6 @@ export default function ImportExcelOrderModal({
     }
   };
 
-  // Re-run item generation when user manually adjusts mapping
   const handleApplyCustomMapping = () => {
     if (rawSheetRows.length === 0) return;
     generateItemsFromRows(
@@ -747,7 +697,6 @@ export default function ImportExcelOrderModal({
   const totalEstimatedCost = parsedItems.reduce((sum, it) => sum + (it.ordered_quantity || 0) * (it.cost_price || 0), 0);
   const matchedCount = parsedItems.filter(it => it.is_matched).length;
 
-  // Max column count for dropdowns
   const maxCols = rawSheetRows.reduce((max, row) => Math.max(max, row?.length || 0), 0);
   const colOptions = Array.from({ length: maxCols }, (_, idx) => {
     const colLetter = String.fromCharCode(65 + (idx % 26)) + (idx >= 26 ? Math.floor(idx / 26) : '');
@@ -756,82 +705,81 @@ export default function ImportExcelOrderModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="bg-[#0f172a] w-full max-w-5xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="ds-modal-backdrop !z-[100]">
+      <div className="ds-modal-panel max-w-5xl">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between bg-gradient-to-r from-emerald-500/15 via-slate-800/60 to-transparent">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+        <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 bg-[var(--bg-surface-elevated)] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 md:w-9 md:h-9 rounded-xl md:rounded-lg bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-white text-base sm:text-lg flex items-center gap-2">
-                匯入 EXCEL 採購訂單 / 供應商出貨表
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
+            <div className="min-w-0">
+              <h3 className="font-bold text-[var(--text-primary)] text-base flex items-center gap-2 flex-wrap">
+                <span>匯入 EXCEL 採購訂單 / 供應商出貨表</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-mono">
                   支援【出貨明細】格式
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 hidden sm:block">
                 支援標準 Excel 訂單、供應商出貨明細（單一欄位多品項 *數量），自動解析商品、型號、規格與訂購量。
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+            className="ds-icon-btn ds-btn-secondary"
+            aria-label="關閉視窗"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content Body */}
         <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-5">
-          {/* Error Banner */}
           {errorMessage && (
-            <div className="p-3.5 bg-red-500/15 border border-red-500/30 rounded-xl flex items-start gap-3 text-xs text-red-200">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-start gap-3 text-xs text-rose-700 dark:text-rose-200">
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold text-red-300">{errorMessage}</p>
-                <p className="text-slate-400">
+                <p className="font-bold">{errorMessage}</p>
+                <p className="text-[var(--text-secondary)]">
                   建議：您可以直接在 Excel 中選取出貨明細文字後複製（Ctrl+C），切換至「複製貼上表格」分頁貼上即可直接解析！
                 </p>
               </div>
             </div>
           )}
 
-          {/* Initial State: Choose Mode (Upload or Paste) */}
           {!file || parsedItems.length === 0 ? (
             <div className="space-y-4">
               {/* Tab Selector */}
-              <div className="flex bg-slate-900/80 p-1 rounded-xl border border-white/5 max-w-sm">
+              <div className="grid grid-cols-2 bg-[var(--bg-surface-elevated)] p-1 rounded-xl border border-[var(--border-hairline)] max-w-md">
                 <button
                   type="button"
                   onClick={() => setActiveTab('upload')}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    activeTab === 'upload' 
-                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' 
-                      : 'text-slate-400 hover:text-white'
+                  className={`flex items-center justify-center gap-2 min-h-[40px] md:min-h-[34px] px-3 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    activeTab === 'upload'
+                      ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Upload className="w-4 h-4" />
-                  <span>檔案上傳 (.xlsx, .xls, .csv)</span>
+                  <Upload className="w-4 h-4 shrink-0" />
+                  <span>檔案上傳 (.xlsx/.csv)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('paste')}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    activeTab === 'paste' 
-                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' 
-                      : 'text-slate-400 hover:text-white'
+                  className={`flex items-center justify-center gap-2 min-h-[40px] md:min-h-[34px] px-3 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    activeTab === 'paste'
+                      ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Clipboard className="w-4 h-4" />
+                  <Clipboard className="w-4 h-4 shrink-0" />
                   <span>複製貼上明細 / 表格</span>
                 </button>
               </div>
 
               {activeTab === 'upload' ? (
-                /* Drag & Drop Upload Zone */
                 <div
                   onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                   onDragLeave={() => setIsDragging(false)}
@@ -848,9 +796,9 @@ export default function ImportExcelOrderModal({
                     }
                   }}
                   className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all ${
-                    isDragging 
-                      ? 'border-emerald-400 bg-emerald-500/10 scale-[1.01]' 
-                      : 'border-white/20 hover:border-emerald-500/50 bg-white/[0.02] hover:bg-emerald-500/[0.03]'
+                    isDragging
+                      ? 'border-emerald-500 bg-emerald-500/10'
+                      : 'border-[var(--border-strong)] hover:border-emerald-500/60 bg-[var(--bg-surface-elevated)]'
                   }`}
                 >
                   <input
@@ -864,51 +812,48 @@ export default function ImportExcelOrderModal({
                     }}
                   />
 
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-4 shadow-lg shadow-emerald-500/10">
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 mb-4">
                     {isProcessing ? (
-                      <RefreshCw className="w-8 h-8 animate-spin" />
+                      <RefreshCw className="w-7 h-7 animate-spin" />
                     ) : (
-                      <Upload className="w-8 h-8" />
+                      <Upload className="w-7 h-7" />
                     )}
                   </div>
 
                   <div className="space-y-2 max-w-md mx-auto">
-                    <p className="text-sm font-bold text-white">
+                    <p className="text-sm font-bold text-[var(--text-primary)]">
                       {isProcessing ? '正在讀取試算表並解析中...' : '點擊選取或拖曳供應商 Excel / 出貨表檔案至此'}
                     </p>
-                    <p className="text-xs text-slate-400">
-                      支援常見格式：<strong className="text-emerald-400">出貨明細（品名 型號 *數量）</strong>、標準 Excel 採購訂單、CSV 檔案
+                    <p className="text-xs text-[var(--text-muted)]">
+                      支援常見格式：<strong className="text-emerald-700 dark:text-emerald-400">出貨明細（品名 型號 *數量）</strong>、標準 Excel 採購訂單、CSV 檔案
                     </p>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2.5 py-1 rounded-lg mt-1">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>已針對各類供應商出貨表、多行商品明細格式特別強化智慧解析！</span>
+                    <div className="inline-flex items-center gap-1.5 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 px-3 py-1 rounded-lg mt-1">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>已針對各類供應商出貨表、多行商品明細格式特別強化智慧解析</span>
                     </div>
                   </div>
                 </div>
               ) : (
-                /* Paste Table Zone */
                 <div className="space-y-3">
-                  <div className="relative">
-                    <textarea
-                      value={pastedText}
-                      onChange={(e) => setPastedText(e.target.value)}
-                      placeholder="支援兩種複製貼上方式：&#10;1. 直接複製整段商品出貨明細文字（例如：經典研磨咖啡豆 227g *5包 ...）&#10;2. 在 Excel 中選取整段表格範圍複製後直接貼上 (Ctrl+V)..."
-                      className="w-full h-48 bg-slate-900/90 border border-white/15 rounded-xl p-4 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 font-mono custom-scrollbar"
-                    />
-                  </div>
+                  <textarea
+                    value={pastedText}
+                    onChange={(e) => setPastedText(e.target.value)}
+                    placeholder="支援兩種複製貼上方式：&#10;1. 直接複製整段商品出貨明細文字（例如：經典研磨咖啡豆 227g *5包 ...）&#10;2. 在 Excel 中選取整段表格範圍複製後直接貼上 (Ctrl+V)..."
+                    className="ds-textarea h-48 font-mono custom-scrollbar"
+                  />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setPastedText(`經典手作原味奶茶 500ml *20瓶\n極致黑深焙研磨咖啡豆 半磅(227g) *15包\n有機天然洋甘菊舒壓茶包 20入/盒 *30盒\n日式低溫研磨抹茶粉 100g精裝版 *10罐\n多功能折疊烘鞋機 雙重定時款 *5台\n9吋靜音空氣循環扇 【夜霧灰】 *3台\n2.0L高硼矽玻璃快煮壺 KPK-200 *2台\n雙層防燙不鏽鋼快煮壺 1.5L白色 *4台`)}
-                      className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                      className="text-xs text-sky-700 dark:text-sky-300 hover:underline cursor-pointer min-h-[36px]"
                     >
-                      帶入 複製貼上的範例 測試
+                      帶入範例測試
                     </button>
                     <button
                       type="button"
                       onClick={handleParsePastedText}
                       disabled={!pastedText.trim() || isProcessing}
-                      className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                      className="ds-btn bg-emerald-600 hover:bg-emerald-500 text-white"
                     >
                       {isProcessing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                       <span>解析貼上的內容</span>
@@ -917,44 +862,41 @@ export default function ImportExcelOrderModal({
                 </div>
               )}
 
-              {/* Sample Template & Format Tips */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-white/5 rounded-xl border border-white/5">
-                <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <AlertCircle className="w-4 h-4 text-sky-400 shrink-0" />
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 ds-panel-elevated rounded-xl">
+                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <AlertCircle className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>提供標準出貨表與採購單 Excel 範本：</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleDownloadSample}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                  className="ds-btn bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-4 h-4 md:w-3.5 md:h-3.5" />
                   <span>下載採購訂單 Excel 範本 (.xlsx)</span>
                 </button>
               </div>
             </div>
           ) : (
-            /* Parsed Result Preview & Controls */
-            <div className="space-y-5">
-              {/* Top Controls: File info, Sheet Switcher, Reset */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white/5 border border-white/10 rounded-xl">
+            <div className="space-y-4">
+              {/* Top Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 ds-panel-elevated rounded-xl">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <div className="flex items-center gap-1.5 text-xs text-white font-bold">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--text-primary)] font-bold">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>{file?.name || '已載入檔案'}</span>
                   </div>
 
-                  {/* Multi-Sheet Selector */}
                   {sheetNames.length > 1 && (
-                    <div className="flex items-center gap-1.5 text-xs bg-slate-800/80 px-2.5 py-1 rounded-lg border border-white/10">
-                      <span className="text-slate-400">工作表:</span>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-[var(--text-muted)]">工作表:</span>
                       <select
                         value={selectedSheet}
                         onChange={(e) => handleSheetChange(e.target.value)}
-                        className="bg-transparent text-emerald-300 font-bold outline-none cursor-pointer"
+                        className="ds-input !w-auto"
                       >
                         {sheetNames.map(name => (
-                          <option key={name} value={name} className="bg-slate-900 text-white">
+                          <option key={name} value={name}>
                             {name}
                           </option>
                         ))}
@@ -967,10 +909,10 @@ export default function ImportExcelOrderModal({
                   <button
                     type="button"
                     onClick={() => setShowAdvancedMapping(!showAdvancedMapping)}
-                    className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      showAdvancedMapping 
-                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' 
-                        : 'bg-white/5 text-slate-300 hover:text-white border border-white/5'
+                    className={`ds-btn ${
+                      showAdvancedMapping
+                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/35'
+                        : 'ds-btn-secondary'
                     }`}
                   >
                     <span>自訂欄位對應</span>
@@ -986,25 +928,24 @@ export default function ImportExcelOrderModal({
                       setParsedItems([]);
                       setPastedText('');
                     }}
-                    className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded hover:bg-white/5 cursor-pointer underline"
+                    className="ds-btn ds-btn-ghost"
                   >
                     重新選擇檔案
                   </button>
                 </div>
               </div>
 
-              {/* Advanced Column Mapping Drawer */}
               {showAdvancedMapping && (
-                <div className="p-4 bg-slate-900/90 border border-sky-500/20 rounded-xl space-y-4 animate-fadeIn">
+                <div className="p-4 ds-panel-elevated border-sky-500/25 rounded-xl space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
                       <ArrowUpDown className="w-4 h-4 shrink-0" />
                       自訂 Excel 欄位對應（若自動辨識欄位不準確，可手動指派）
                     </span>
                     <button
                       type="button"
                       onClick={handleApplyCustomMapping}
-                      className="px-3 py-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-lg text-xs transition-colors cursor-pointer shrink-0"
+                      className="ds-btn ds-btn-primary"
                     >
                       套用對應
                     </button>
@@ -1012,19 +953,19 @@ export default function ImportExcelOrderModal({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs [&>div]:min-w-0">
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">起始資料列 (從第幾列開始)</label>
+                      <label className="text-[11px] text-[var(--text-muted)] block mb-1">起始資料列 (從第幾列開始)</label>
                       <input
                         type="number"
                         min="1"
                         max={rawSheetRows.length || 100}
                         value={startRowIndex}
                         onChange={(e) => setStartRowIndex(Math.max(1, Number(e.target.value) || 1))}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                        className="ds-input font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1 font-bold text-emerald-300">出貨明細/品名 欄位 (*必選)</label>
+                      <label className="text-[11px] block mb-1 font-bold text-emerald-700 dark:text-emerald-300">出貨明細/品名 欄位 (*必選)</label>
                       <select
                         value={detailColIndex >= 0 ? detailColIndex : nameColIndex}
                         onChange={(e) => {
@@ -1032,7 +973,7 @@ export default function ImportExcelOrderModal({
                           setDetailColIndex(val);
                           setNameColIndex(val);
                         }}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 請選擇 --</option>
                         {colOptions.map(opt => (
@@ -1042,11 +983,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1 font-bold text-sky-300">訂購數量 欄位</label>
+                      <label className="text-[11px] block mb-1 font-bold text-sky-700 dark:text-sky-300">訂購數量 欄位</label>
                       <select
                         value={qtyColIndex}
                         onChange={(e) => setQtyColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 從明細內自動解析 *數量 (預設1) --</option>
                         {colOptions.map(opt => (
@@ -1056,11 +997,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1 font-bold text-amber-300">進價/成本 欄位</label>
+                      <label className="text-[11px] block mb-1 font-bold text-amber-700 dark:text-amber-300">進價/成本 欄位</label>
                       <select
                         value={costColIndex}
                         onChange={(e) => setCostColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 自動帶入系統商品成本或 0 --</option>
                         {colOptions.map(opt => (
@@ -1070,11 +1011,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">規格/款式 欄位</label>
+                      <label className="text-[11px] text-[var(--text-muted)] block mb-1">規格/款式 欄位</label>
                       <select
                         value={specColIndex}
                         onChange={(e) => setSpecColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 從【規格】自動提取 --</option>
                         {colOptions.map(opt => (
@@ -1084,11 +1025,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">貨號/條碼 欄位</label>
+                      <label className="text-[11px] text-[var(--text-muted)] block mb-1">貨號/條碼 欄位</label>
                       <select
                         value={skuColIndex}
                         onChange={(e) => setSkuColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 無 --</option>
                         {colOptions.map(opt => (
@@ -1098,11 +1039,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">寄件人/廠商 欄位</label>
+                      <label className="text-[11px] text-[var(--text-muted)] block mb-1">寄件人/廠商 欄位</label>
                       <select
                         value={vendorColIndex}
                         onChange={(e) => setVendorColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 無 --</option>
                         {colOptions.map(opt => (
@@ -1112,11 +1053,11 @@ export default function ImportExcelOrderModal({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">備註說明 欄位</label>
+                      <label className="text-[11px] text-[var(--text-muted)] block mb-1">備註說明 欄位</label>
                       <select
                         value={noteColIndex}
                         onChange={(e) => setNoteColIndex(Number(e.target.value))}
-                        className="w-full bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                        className="ds-input"
                       >
                         <option value={-1}>-- 無 --</option>
                         {colOptions.map(opt => (
@@ -1128,72 +1069,71 @@ export default function ImportExcelOrderModal({
                 </div>
               )}
 
-              {/* Summary Cards */}
+              {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 bg-white/5 border border-white/10 rounded-xl">
-                  <div className="text-[10px] text-slate-400">讀取商品項目</div>
-                  <div className="text-lg font-bold text-white flex items-center gap-1 mt-0.5">
-                    <Package className="w-4 h-4 text-emerald-400" />
+                <div className="p-3 ds-panel-elevated rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)]">讀取商品項目</div>
+                  <div className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-1.5 mt-0.5 font-mono tabular-nums">
+                    <Package className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>{parsedItems.length} 項</span>
                   </div>
                 </div>
 
-                <div className="p-3 bg-white/5 border border-white/10 rounded-xl">
-                  <div className="text-[10px] text-slate-400">採購總件數</div>
-                  <div className="text-lg font-bold text-sky-400 flex items-center gap-1 mt-0.5">
+                <div className="p-3 ds-panel-elevated rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)]">採購總件數</div>
+                  <div className="text-lg font-bold text-sky-700 dark:text-sky-400 flex items-center gap-1.5 mt-0.5 font-mono tabular-nums">
                     <Layers className="w-4 h-4" />
                     <span>{totalQuantity.toLocaleString()} 件</span>
                   </div>
                 </div>
 
-                <div className="p-3 bg-white/5 border border-white/10 rounded-xl">
-                  <div className="text-[10px] text-slate-400">系統現有商品比對</div>
-                  <div className="text-lg font-bold text-indigo-400 flex items-center gap-1 mt-0.5">
+                <div className="p-3 ds-panel-elevated rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)]">系統現有商品比對</div>
+                  <div className="text-lg font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5 mt-0.5 font-mono tabular-nums">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{matchedCount} / {parsedItems.length}</span>
                   </div>
                 </div>
 
-                <div className="p-3 bg-white/5 border border-white/10 rounded-xl">
-                  <div className="text-[10px] text-slate-400">預估採購總金額</div>
-                  <div className="text-lg font-bold text-amber-400 flex items-center gap-1 mt-0.5">
+                <div className="p-3 ds-panel-elevated rounded-xl">
+                  <div className="text-[11px] text-[var(--text-muted)]">預估採購總金額</div>
+                  <div className="text-lg font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1 mt-0.5 font-mono tabular-nums">
                     <DollarSign className="w-4 h-4" />
                     <span>${totalEstimatedCost.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Detected Meta Options (Vendor, Date) */}
               {(detectedVendor || detectedExpectedDate) && (
-                <div className="p-3.5 bg-sky-500/10 border border-sky-500/20 rounded-xl space-y-2">
-                  <div className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                <div className="p-3.5 bg-sky-500/10 border border-sky-500/25 rounded-xl space-y-2">
+                  <div className="text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
                     <Check className="w-4 h-4" />
                     <span>自動偵測到供應商 / 到貨資訊：</span>
                   </div>
                   <div className="flex flex-wrap gap-4 text-xs">
                     {detectedVendor && (
-                      <label className="flex items-center gap-2 text-slate-200 cursor-pointer">
+                      <label className="flex items-center gap-2 text-[var(--text-primary)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={applyVendor}
                           onChange={(e) => setApplyVendor(e.target.checked)}
-                          className="rounded border-white/20 bg-slate-800 text-sky-500 focus:ring-0"
+                          className="w-4 h-4 accent-sky-600"
                         />
                         <span>
-                          自動套用供應商：<strong className="text-white underline">{detectedVendor.vendor_name}</strong>
+                          自動套用供應商：<strong className="underline">{detectedVendor.vendor_name}</strong>
                         </span>
                       </label>
                     )}
                     {detectedExpectedDate && (
-                      <label className="flex items-center gap-2 text-slate-200 cursor-pointer">
+                      <label className="flex items-center gap-2 text-[var(--text-primary)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={applyDate}
                           onChange={(e) => setApplyDate(e.target.checked)}
-                          className="rounded border-white/20 bg-slate-800 text-sky-500 focus:ring-0"
+                          className="w-4 h-4 accent-sky-600"
                         />
                         <span>
-                          自動套用預計到貨日：<strong className="text-white underline">{detectedExpectedDate}</strong>
+                          自動套用預計到貨日：<strong className="font-mono underline">{detectedExpectedDate}</strong>
                         </span>
                       </label>
                     )}
@@ -1202,48 +1142,48 @@ export default function ImportExcelOrderModal({
               )}
 
               {/* Items Preview Table */}
-              <div className="border border-white/10 rounded-xl overflow-hidden">
-                <div className="p-3 bg-white/5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-300">
+              <div className="border border-[var(--border-hairline)] rounded-xl overflow-hidden bg-[var(--bg-surface)]">
+                <div className="p-3 bg-[var(--bg-surface-elevated)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
                     解析清單預覽 ({parsedItems.length} 項)
                   </span>
-                  <span className="text-[11px] text-slate-400">
-                    💡 您可以直接在表格中編輯修正品名、規格、數量或進價
+                  <span className="text-xs text-[var(--text-muted)]">
+                    可直接於下方表格編輯修正品名、規格、數量或進價
                   </span>
                 </div>
 
                 {parsedItems.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400 text-xs space-y-2">
-                    <AlertCircle className="w-6 h-6 mx-auto text-amber-400" />
-                    <p className="font-bold text-white">未能從目前欄位設定中解析出商品</p>
+                  <div className="p-8 text-center text-[var(--text-muted)] text-xs space-y-2">
+                    <AlertCircle className="w-6 h-6 mx-auto text-amber-600 dark:text-amber-400" />
+                    <p className="font-bold text-[var(--text-primary)]">未能從目前欄位設定中解析出商品</p>
                     <p>請點擊上方的「自訂欄位對應」按鈕，手動指定「出貨明細」或「品名」位於哪一欄！</p>
                   </div>
                 ) : (
                   <div className="max-h-72 overflow-auto custom-scrollbar">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="sticky top-0 bg-[#1e293b] text-slate-400 font-bold border-b border-white/10 z-10">
+                      <thead className="sticky top-0 bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] font-bold border-b border-[var(--border-hairline)] z-10">
                         <tr>
                           <th className="py-2.5 px-3">狀態</th>
-                          <th className="py-2.5 px-3">商品品名 / 系統編號</th>
-                          <th className="py-2.5 px-2">規格</th>
+                          <th className="py-2.5 px-3 min-w-[180px]">商品品名 / 系統編號</th>
+                          <th className="py-2.5 px-2 min-w-[110px]">規格</th>
                           <th className="py-2.5 px-2 text-center w-24">數量</th>
                           <th className="py-2.5 px-2 text-center w-24">進價</th>
                           <th className="py-2.5 px-2 text-right">小計</th>
-                          <th className="py-2.5 px-2 text-center w-10">操作</th>
+                          <th className="py-2.5 px-2 text-center w-12">操作</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-[var(--border-hairline)]">
                         {parsedItems.map((item, idx) => (
-                          <tr key={item.temp_id} className="hover:bg-white/[0.02]">
+                          <tr key={item.temp_id} className="hover:bg-[var(--bg-surface-hover)]">
                             <td className="py-2 px-3">
                               {item.is_matched ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
                                   <Check className="w-3 h-3" />
                                   系統商品
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">
-                                  🆕 自訂商品
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 whitespace-nowrap">
+                                  自訂商品
                                 </span>
                               )}
                             </td>
@@ -1255,9 +1195,9 @@ export default function ImportExcelOrderModal({
                                   const val = e.target.value;
                                   setParsedItems(prev => prev.map((it, i) => i === idx ? { ...it, name: val } : it));
                                 }}
-                                className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-xs text-white font-bold"
+                                className="ds-input font-semibold"
                               />
-                              <span className="block text-[10px] font-mono text-slate-500 mt-0.5">{item.product_id}</span>
+                              <span className="block text-[10px] font-mono text-[var(--text-muted)] mt-0.5">{item.product_id}</span>
                             </td>
                             <td className="py-2 px-2">
                               <input
@@ -1268,7 +1208,7 @@ export default function ImportExcelOrderModal({
                                   const val = e.target.value;
                                   setParsedItems(prev => prev.map((it, i) => i === idx ? { ...it, specification: val } : it));
                                 }}
-                                className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-xs text-white"
+                                className="ds-input"
                               />
                             </td>
                             <td className="py-2 px-2 text-center">
@@ -1280,7 +1220,7 @@ export default function ImportExcelOrderModal({
                                   const val = Number(e.target.value) || 1;
                                   setParsedItems(prev => prev.map((it, i) => i === idx ? { ...it, ordered_quantity: val } : it));
                                 }}
-                                className="w-16 mx-auto bg-white/5 border border-white/10 rounded px-2 py-1 text-xs text-center text-white font-bold"
+                                className="ds-input !w-20 mx-auto text-center font-mono font-bold tabular-nums"
                               />
                             </td>
                             <td className="py-2 px-2 text-center">
@@ -1292,17 +1232,17 @@ export default function ImportExcelOrderModal({
                                   const val = Number(e.target.value) || 0;
                                   setParsedItems(prev => prev.map((it, i) => i === idx ? { ...it, cost_price: val } : it));
                                 }}
-                                className="w-16 mx-auto bg-white/5 border border-white/10 rounded px-2 py-1 text-xs text-center text-white font-mono"
+                                className="ds-input !w-20 mx-auto text-center font-mono tabular-nums"
                               />
                             </td>
-                            <td className="py-2 px-2 text-right font-mono font-bold text-amber-300">
+                            <td className="py-2 px-2 text-right font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                               ${(item.ordered_quantity * item.cost_price).toLocaleString()}
                             </td>
                             <td className="py-2 px-2 text-center">
                               <button
                                 type="button"
                                 onClick={() => setParsedItems(prev => prev.filter((_, i) => i !== idx))}
-                                className="text-slate-500 hover:text-red-400 p-1 cursor-pointer"
+                                className="ds-icon-btn text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10"
                                 title="移除此項"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1320,11 +1260,11 @@ export default function ImportExcelOrderModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 sm:p-5 border-t border-white/10 bg-slate-900/90 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-400">
+        <div className="p-4 sm:p-5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 pb-safe">
+          <div className="text-xs text-[var(--text-secondary)]">
             {parsedItems.length > 0 ? (
               <span>
-                準備匯入 <strong className="text-emerald-400">{parsedItems.length}</strong> 項商品 (共 <strong className="text-sky-400">{totalQuantity}</strong> 件，預估 <strong className="text-amber-400">${totalEstimatedCost.toLocaleString()}</strong>)
+                準備匯入 <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{parsedItems.length}</strong> 項商品（共 <strong className="text-sky-700 dark:text-sky-400 font-mono tabular-nums">{totalQuantity}</strong> 件，預估 <strong className="text-amber-700 dark:text-amber-400 font-mono tabular-nums">${totalEstimatedCost.toLocaleString()}</strong>）
               </span>
             ) : (
               <span>請先選取 Excel 檔案或貼上表格內容進行解析</span>
@@ -1335,7 +1275,7 @@ export default function ImportExcelOrderModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-none px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+              className="ds-btn ds-btn-secondary flex-1 sm:flex-none"
             >
               取消
             </button>
@@ -1344,7 +1284,7 @@ export default function ImportExcelOrderModal({
               <button
                 type="button"
                 onClick={() => handleConfirmImport('append')}
-                className="flex-1 sm:flex-none px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs shadow-lg shadow-indigo-600/20 transition-all cursor-pointer"
+                className="ds-btn bg-indigo-600 hover:bg-indigo-500 text-white flex-1 sm:flex-none"
               >
                 加入現有清單 (+累加)
               </button>
@@ -1354,7 +1294,7 @@ export default function ImportExcelOrderModal({
               type="button"
               disabled={parsedItems.length === 0}
               onClick={() => handleConfirmImport('replace')}
-              className="flex-1 sm:flex-none px-5 py-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+              className="ds-btn bg-emerald-600 hover:bg-emerald-500 text-white flex-1 sm:flex-none"
             >
               {currentItemsCount > 0 ? '覆蓋並匯入採購清單' : '匯入採購清單'}
             </button>

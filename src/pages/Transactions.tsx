@@ -499,341 +499,360 @@ export default function Transactions() {
   return (
     <div className="h-full flex flex-col">
       {/* Top Header */}
-      <div className="glass-panel border-x-0 border-t-0 px-4 pt-6 pb-4 sticky top-0 z-20 shadow-md">
-        <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
-          <div className="flex items-center gap-2.5">
-            <Link 
-              to="/manage" 
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all active:scale-95 flex items-center justify-center"
-              title="返回庫存管理"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--color-text-main)] flex items-center gap-2">
-                進出貨紀錄
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">
+      <div className="ds-panel border-x-0 border-t-0 px-4 md:px-6 pt-4 md:pt-5 pb-4 sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto space-y-3">
+          <div className="flex flex-wrap justify-between items-center gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Link
+                to="/manage"
+                className="ds-icon-btn ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                title="返回進出貨管理"
+              >
+                <ArrowLeft className="w-4 h-4 md:w-5 md:h-5" />
+              </Link>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                  進出貨紀錄
+                </h1>
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25 tabular-nums">
                   {filteredTransactions.length} 筆
                 </span>
-              </h1>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* View Mode Toggle */}
+              <div className="ds-panel-elevated rounded-xl p-0.5 flex items-center">
+                <button
+                  onClick={() => setViewMode('detailed')}
+                  className={`min-h-[38px] md:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    viewMode === 'detailed'
+                      ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="每一筆進出貨獨立顯示（絕不合併）"
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>逐筆明細</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('grouped_by_order')}
+                  className={`min-h-[38px] md:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    viewMode === 'grouped_by_order'
+                      ? 'bg-purple-600 text-white dark:bg-purple-500 shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="僅將相同網路訂單號之品項整合展示"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>依訂單分組</span>
+                </button>
+              </div>
+
+              {gasApiUrl && (
+                <button
+                  onClick={async () => {
+                    setIsRefreshing(true);
+                    await refreshTransactions();
+                    setIsRefreshing(false);
+                  }}
+                  disabled={storeIsLoading || isRefreshing}
+                  className="ds-btn bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/25"
+                  title="僅從雲端試算表重新整理交易紀錄（極速刷新）"
+                >
+                  <RefreshCcw className={`w-3.5 h-3.5 ${(storeIsLoading || isRefreshing) ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{isRefreshing ? '整理中...' : '重新整理'}</span>
+                </button>
+              )}
+
+              <button
+                onClick={handleExportCSV}
+                className="ds-btn bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300"
+                title="匯出篩選結果為 Excel CSV"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">匯出 CSV</span>
+              </button>
+
+              <button
+                onClick={() => setShowFilters(!showFilters)}
+                className={`ds-btn ${
+                  showFilters ? 'ds-btn-primary' : 'ds-btn-secondary'
+                }`}
+              >
+                {showFilters ? <X className="w-4 h-4" /> : <Filter className="w-4 h-4" />}
+                <span className="hidden sm:inline">{showFilters ? '收合篩選' : '篩選器'}</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* View Mode Toggle */}
-            <div className="bg-slate-900/80 border border-white/10 rounded-xl p-0.5 flex items-center shadow-inner">
-              <button
-                onClick={() => setViewMode('detailed')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  viewMode === 'detailed'
-                    ? 'bg-sky-500 text-slate-950 shadow-md font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="每一筆進出貨獨立顯示（絕不合併）"
-              >
-                <List className="w-3.5 h-3.5" />
-                <span>逐筆明細</span>
-              </button>
-              <button
-                onClick={() => setViewMode('grouped_by_order')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  viewMode === 'grouped_by_order'
-                    ? 'bg-purple-500 text-white shadow-md font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="僅將相同網路訂單號之品項整合展示"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>依訂單分組</span>
-              </button>
+          {/* Universal Search Bar */}
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                placeholder="搜尋商品名稱、PID、訂單號、平台、規格、人員、地點或備註..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="ds-input pl-10 pr-16"
+              />
+              {searchTerm ? (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute inset-y-0 right-10 pr-1.5 flex items-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  aria-label="清除搜尋"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : null}
+              <Link to="/scan?returnTo=/transactions" className="absolute inset-y-0 right-0 pr-3 flex items-center" title="條碼掃描查找">
+                <ScanBarcode className="h-5 w-5 text-sky-600 dark:text-sky-400 hover:scale-105 transition-transform" />
+              </Link>
             </div>
 
-            {gasApiUrl && (
-              <button
-                onClick={async () => {
-                  setIsRefreshing(true);
-                  await refreshTransactions();
-                  setIsRefreshing(false);
-                }}
-                disabled={storeIsLoading || isRefreshing}
-                className="px-3 py-2 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-sm disabled:opacity-50"
-                title="僅從雲端試算表重新整理交易紀錄（極速刷新）"
-              >
-                <RefreshCcw className={`w-3.5 h-3.5 text-sky-400 ${(storeIsLoading || isRefreshing) ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isRefreshing ? '整理中...' : '重新整理交易'}</span>
-              </button>
+            {/* Active Date Tag Indicator if applied */}
+            {(startDate || endDate) && (
+              <div className="flex items-center gap-2 bg-sky-500/10 border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+                <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span className="font-bold">日期區間:</span>
+                <span className="font-mono text-sky-700 dark:text-sky-300 tabular-nums">
+                  {startDate || '不限'} ~ {endDate || '不限'}
+                </span>
+                <button
+                  onClick={() => { setStartDate(''); setEndDate(''); }}
+                  className="ml-auto px-2 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-md hover:bg-[var(--bg-surface-hover)] cursor-pointer flex items-center gap-1 text-[11px] font-semibold"
+                  title="清除日期範圍"
+                >
+                  <X className="w-3 h-3" />
+                  <span>清除日期限制</span>
+                </button>
+              </div>
             )}
 
-            <button
-              onClick={handleExportCSV}
-              className="px-3 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-sm"
-              title="匯出篩選結果為 Excel CSV"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">匯出 CSV</span>
-            </button>
-
-            <button 
-              onClick={() => setShowFilters(!showFilters)}
-              className={`p-2 rounded-xl transition-all flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
-                showFilters ? 'bg-[var(--color-accent-blue)] text-[#0f172a]' : 'bg-white/5 text-[var(--color-text-dim)] hover:text-white border border-white/10'
-              }`}
-            >
-              {showFilters ? <X className="w-4 h-4" /> : <Filter className="w-4 h-4" />}
-              <span className="hidden sm:inline">{showFilters ? '收合篩選' : '篩選器'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Universal Search Bar */}
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-dim)]" />
-            <input 
-              type="text"
-              placeholder="搜尋商品名稱、PID、訂單號、平台、規格、人員、地點或備註..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-10 py-2.5 text-sm text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)] transition-all shadow-inner"
-            />
-            {searchTerm ? (
-              <button 
-                onClick={() => setSearchTerm('')} 
-                className="absolute inset-y-0 right-10 pr-1 flex items-center text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            ) : null}
-            <Link to="/scan?returnTo=/transactions" className="absolute inset-y-0 right-0 pr-3 flex items-center" title="條碼掃描查找">
-              <ScanBarcode className="h-5 w-5 text-[var(--color-accent-blue)] hover:scale-110 transition-transform" />
-            </Link>
-          </div>
-
-          {/* Active Date Tag Indicator if applied */}
-          {(startDate || endDate) && (
-            <div className="flex items-center gap-2 bg-sky-950/40 border border-sky-500/30 rounded-xl px-3 py-1.5 text-xs text-sky-200">
-              <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span className="font-bold">日期區間:</span>
-              <span className="font-mono text-sky-300">
-                {startDate || '不限'} ~ {endDate || '不限'}
-              </span>
-              <button
-                onClick={() => { setStartDate(''); setEndDate(''); }}
-                className="ml-auto p-1 text-slate-400 hover:text-white rounded hover:bg-white/10 cursor-pointer flex items-center gap-1 text-[11px]"
-                title="清除日期範圍"
-              >
-                <X className="w-3 h-3" />
-                <span>清除日期限制</span>
-              </button>
-            </div>
-          )}
-
-          {/* Quick Stats Summary Banner */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-            <div className="bg-slate-900/60 border border-white/5 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">總進貨量</span>
-                <span className="text-sm sm:text-base font-black text-sky-400 font-mono tabular-nums break-all block">+{summaryStats.totalInQty} <span className="text-[10px] font-normal text-slate-400">件</span></span>
-              </div>
-              <ArrowDownToLine className="w-4 h-4 text-sky-400/60 shrink-0" />
-            </div>
-
-            <div className="bg-slate-900/60 border border-white/5 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">總出貨量</span>
-                <span className="text-sm sm:text-base font-black text-rose-400 font-mono tabular-nums break-all block">-{summaryStats.totalOutQty} <span className="text-[10px] font-normal text-slate-400">件</span></span>
-              </div>
-              <ArrowUpFromLine className="w-4 h-4 text-rose-400/60 shrink-0" />
-            </div>
-
-            <div className="bg-slate-900/60 border border-white/5 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">進貨總成本</span>
-                <span className="text-sm sm:text-base font-black text-emerald-400 font-mono tabular-nums break-all block">${summaryStats.totalInCost.toLocaleString()}</span>
-              </div>
-              <TrendingUp className="w-4 h-4 text-emerald-400/60 shrink-0" />
-            </div>
-
-            <div className="bg-slate-900/60 border border-white/5 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">出貨總金額</span>
-                <span className="text-sm sm:text-base font-black text-purple-400 font-mono tabular-nums break-all block">${summaryStats.totalOutAmount.toLocaleString()}</span>
-              </div>
-              <TrendingDown className="w-4 h-4 text-purple-400/60 shrink-0" />
-            </div>
-          </div>
-
-          {/* Expanded Filter Panel */}
-          {showFilters && (
-            <div className="space-y-3 pt-3 border-t border-white/10 animate-in fade-in slide-in-from-top-2">
-              {/* Date Quick Filters */}
-              <div className="flex items-center gap-1.5 pb-1 overflow-x-auto">
-                <span className="text-[10px] text-slate-400 font-bold shrink-0">日期快選:</span>
-                <button
-                  type="button"
-                  onClick={() => { setStartDate(''); setEndDate(''); }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                    !startDate && !endDate ? 'bg-sky-500 text-slate-950 border-sky-400 font-black' : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  全部時間
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const todayStr = format(new Date(), 'yyyy-MM-dd');
-                    setStartDate(todayStr);
-                    setEndDate(todayStr);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                    startDate === format(new Date(), 'yyyy-MM-dd') && endDate === format(new Date(), 'yyyy-MM-dd') 
-                      ? 'bg-sky-500 text-slate-950 border-sky-400 font-black' 
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  今日
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { 
-                    setStartDate(format(subDays(new Date(), 7), 'yyyy-MM-dd')); 
-                    setEndDate(format(new Date(), 'yyyy-MM-dd')); 
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                    startDate === format(subDays(new Date(), 7), 'yyyy-MM-dd') ? 'bg-sky-500 text-slate-950 border-sky-400 font-black' : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  近 7 天
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { 
-                    setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd')); 
-                    setEndDate(format(new Date(), 'yyyy-MM-dd')); 
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                    startDate === format(subDays(new Date(), 30), 'yyyy-MM-dd') ? 'bg-sky-500 text-slate-950 border-sky-400 font-black' : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  近 30 天
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { 
-                    setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd')); 
-                    setEndDate(format(new Date(), 'yyyy-MM-dd')); 
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                    startDate === format(startOfMonth(new Date()), 'yyyy-MM-dd') ? 'bg-sky-500 text-slate-950 border-sky-400 font-black' : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  本月
-                </button>
+            {/* Quick Stats Summary Banner */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+              <div className="ds-panel-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold block">總進貨量</span>
+                  <span className="text-sm sm:text-base font-black text-sky-600 dark:text-sky-400 font-mono tabular-nums break-all block">
+                    +{summaryStats.totalInQty} <span className="text-[11px] font-normal text-[var(--text-muted)]">件</span>
+                  </span>
+                </div>
+                <ArrowDownToLine className="w-4 h-4 text-sky-600/60 dark:text-sky-400/60 shrink-0" />
               </div>
 
-              {/* Exact Date Inputs */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">開始日期 (含)</label>
-                  <div className="relative">
-                    <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-dim)] pointer-events-none" />
-                    <input 
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                    />
+              <div className="ds-panel-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold block">總出貨量</span>
+                  <span className="text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 font-mono tabular-nums break-all block">
+                    -{summaryStats.totalOutQty} <span className="text-[11px] font-normal text-[var(--text-muted)]">件</span>
+                  </span>
+                </div>
+                <ArrowUpFromLine className="w-4 h-4 text-rose-600/60 dark:text-rose-400/60 shrink-0" />
+              </div>
+
+              <div className="ds-panel-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold block">進貨總成本</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 font-mono tabular-nums break-all block">
+                    ${summaryStats.totalInCost.toLocaleString()}
+                  </span>
+                </div>
+                <TrendingUp className="w-4 h-4 text-emerald-600/60 dark:text-emerald-400/60 shrink-0" />
+              </div>
+
+              <div className="ds-panel-elevated rounded-xl p-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold block">出貨總金額</span>
+                  <span className="text-sm sm:text-base font-black text-purple-600 dark:text-purple-400 font-mono tabular-nums break-all block">
+                    ${summaryStats.totalOutAmount.toLocaleString()}
+                  </span>
+                </div>
+                <TrendingDown className="w-4 h-4 text-purple-600/60 dark:text-purple-400/60 shrink-0" />
+              </div>
+            </div>
+
+            {/* Expanded Filter Panel */}
+            {showFilters && (
+              <div className="space-y-3 pt-3 border-t border-[var(--border-hairline)] animate-in fade-in slide-in-from-top-2">
+                {/* Date Quick Filters */}
+                <div className="flex items-center gap-1.5 pb-1 overflow-x-auto">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold shrink-0">日期快選:</span>
+                  <button
+                    type="button"
+                    onClick={() => { setStartDate(''); setEndDate(''); }}
+                    className={`min-h-[36px] md:min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                      !startDate && !endDate
+                        ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 border-transparent'
+                        : 'ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    全部時間
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const todayStr = format(new Date(), 'yyyy-MM-dd');
+                      setStartDate(todayStr);
+                      setEndDate(todayStr);
+                    }}
+                    className={`min-h-[36px] md:min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                      startDate === format(new Date(), 'yyyy-MM-dd') && endDate === format(new Date(), 'yyyy-MM-dd')
+                        ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 border-transparent'
+                        : 'ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    今日
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartDate(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
+                      setEndDate(format(new Date(), 'yyyy-MM-dd'));
+                    }}
+                    className={`min-h-[36px] md:min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                      startDate === format(subDays(new Date(), 7), 'yyyy-MM-dd')
+                        ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 border-transparent'
+                        : 'ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    近 7 天
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+                      setEndDate(format(new Date(), 'yyyy-MM-dd'));
+                    }}
+                    className={`min-h-[36px] md:min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                      startDate === format(subDays(new Date(), 30), 'yyyy-MM-dd')
+                        ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 border-transparent'
+                        : 'ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    近 30 天
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+                      setEndDate(format(new Date(), 'yyyy-MM-dd'));
+                    }}
+                    className={`min-h-[36px] md:min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer ${
+                      startDate === format(startOfMonth(new Date()), 'yyyy-MM-dd')
+                        ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 border-transparent'
+                        : 'ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    本月
+                  </button>
+                </div>
+
+                {/* Exact Date Inputs */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">開始日期 (含)</label>
+                    <div className="relative">
+                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="ds-input pl-9"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">結束日期 (含)</label>
+                    <div className="relative">
+                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                      <input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="ds-input pl-9"
+                      />
+                    </div>
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">結束日期 (含)</label>
-                  <div className="relative">
-                    <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-dim)] pointer-events-none" />
-                    <input 
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                    />
+
+                {/* Multi-category Dropdowns */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">類型</label>
+                    <select
+                      value={filterType}
+                      onChange={e => setFilterType(e.target.value)}
+                      className="ds-input"
+                    >
+                      <option value="">所有類型</option>
+                      <option value="stock_in">進貨</option>
+                      <option value="stock_out">一般出貨</option>
+                      <option value="adjust">盤點調整</option>
+                      {customTypes.map(ct => (
+                        <option key={ct} value={ct}>{ct}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">出貨平台</label>
+                    <select
+                      value={filterPlatform}
+                      onChange={e => setFilterPlatform(e.target.value)}
+                      className="ds-input"
+                    >
+                      <option value="">所有平台</option>
+                      {platforms.map(plat => (
+                        <option key={plat} value={plat}>{plat}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">地點</label>
+                    <select
+                      value={filterLocation}
+                      onChange={e => setFilterLocation(e.target.value)}
+                      className="ds-input"
+                    >
+                      <option value="">所有地點</option>
+                      {locations.map(loc => (
+                        <option key={loc} value={loc}>{loc}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] px-1">供應商</label>
+                    <select
+                      value={filterVendor}
+                      onChange={e => setFilterVendor(e.target.value)}
+                      className="ds-input"
+                    >
+                      <option value="">所有廠商</option>
+                      {vendors.map(v => (
+                        <option key={v.vendor_id} value={v.vendor_id}>{v.vendor_name}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
-
-              {/* Multi-category Dropdowns */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">類型</label>
-                  <select 
-                    value={filterType} 
-                    onChange={e => setFilterType(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                  >
-                    <option value="" className="bg-[#0f172a]">所有類型</option>
-                    <option value="stock_in" className="bg-[#0f172a]">進貨</option>
-                    <option value="stock_out" className="bg-[#0f172a]">一般出貨</option>
-                    <option value="adjust" className="bg-[#0f172a]">盤點調整</option>
-                    {customTypes.map(ct => (
-                      <option key={ct} value={ct} className="bg-[#0f172a]">{ct}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">出貨平台</label>
-                  <select 
-                    value={filterPlatform} 
-                    onChange={e => setFilterPlatform(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                  >
-                    <option value="" className="bg-[#0f172a]">所有平台</option>
-                    {platforms.map(plat => (
-                      <option key={plat} value={plat} className="bg-[#0f172a]">{plat}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">地點</label>
-                  <select 
-                    value={filterLocation} 
-                    onChange={e => setFilterLocation(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                  >
-                    <option value="" className="bg-[#0f172a]">所有地點</option>
-                    {locations.map(loc => (
-                      <option key={loc} value={loc} className="bg-[#0f172a]">{loc}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-[var(--color-text-dim)] uppercase px-1">供應商</label>
-                  <select 
-                    value={filterVendor} 
-                    onChange={e => setFilterVendor(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-xs text-[var(--color-text-main)] outline-none focus:border-[var(--color-accent-blue)]"
-                  >
-                    <option value="" className="bg-[#0f172a]">所有廠商</option>
-                    {vendors.map(v => (
-                      <option key={v.vendor_id} value={v.vendor_id} className="bg-[#0f172a]">{v.vendor_name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
       {/* Main List Container */}
-      <div className="flex-1 overflow-y-auto p-4 pb-24 md:pb-6 space-y-3 md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-4 md:space-y-0">
-        <div className="flex flex-wrap justify-between items-center gap-2 px-1 mb-1 md:col-span-2 xl:col-span-3">
-          <p className="text-xs text-[var(--color-text-dim)] font-medium">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-8 max-w-7xl w-full mx-auto space-y-3 md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-4 md:space-y-0 md:content-start">
+        <div className="flex flex-wrap justify-between items-center gap-2 px-0.5 mb-1 md:col-span-2 xl:col-span-3">
+          <p className="text-xs text-[var(--text-secondary)] font-medium">
             {transactions.length > 0 && transactions.length !== filteredTransactions.length ? (
-              <span>共找到 {transactions.length} 筆總紀錄，目前篩選條件下顯示 <span className="text-[var(--color-accent-blue)] font-bold">{filteredTransactions.length}</span> 筆</span>
+              <span>共找到 {transactions.length} 筆總紀錄，目前篩選條件下顯示 <span className="text-sky-600 dark:text-sky-400 font-bold font-mono tabular-nums">{filteredTransactions.length}</span> 筆</span>
             ) : (
-              <>系統共載入 <span className="text-[var(--color-accent-blue)] font-bold">{transactions.length}</span> 筆紀錄</>
+              <>系統共載入 <span className="text-sky-600 dark:text-sky-400 font-bold font-mono tabular-nums">{transactions.length}</span> 筆紀錄</>
             )}
           </p>
           {(filterType || filterPlatform || searchTerm || filterLocation || filterVendor || startDate || endDate) && (
-            <button 
+            <button
               onClick={() => {
                 setFilterType('');
                 setFilterPlatform('');
@@ -843,7 +862,7 @@ export default function Transactions() {
                 setStartDate('');
                 setEndDate('');
               }}
-              className="text-xs text-sky-400 font-bold flex items-center gap-1 hover:underline cursor-pointer bg-sky-500/10 px-2.5 py-1 rounded-lg border border-sky-500/20"
+              className="text-xs text-sky-700 dark:text-sky-300 font-bold flex items-center gap-1 hover:underline cursor-pointer bg-sky-500/12 px-2.5 py-1 rounded-md border border-sky-500/25"
             >
               <X className="w-3.5 h-3.5" />
               清除所有篩選
@@ -852,16 +871,16 @@ export default function Transactions() {
         </div>
 
         {filteredTransactions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-[var(--color-text-dim)] py-16 md:col-span-2 xl:col-span-3 glass-panel rounded-2xl border border-white/5">
-            <RefreshCcw className="w-12 h-12 mb-3 opacity-40 text-sky-400" />
-            <p className="text-sm font-bold text-white/80">
+          <div className="flex flex-col items-center justify-center text-[var(--text-secondary)] py-16 md:col-span-2 xl:col-span-3 ds-panel rounded-2xl">
+            <RefreshCcw className="w-12 h-12 mb-3 opacity-45 text-sky-600 dark:text-sky-400" />
+            <p className="text-sm font-bold text-[var(--text-primary)]">
               {transactions.length > 0 ? '目前的篩選條件下找不到相符的紀錄' : '尚無進出貨操作紀錄'}
             </p>
-            <p className="text-xs text-slate-500 mt-1">您可以調整上方日期、類型或關鍵字篩選條件。</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">您可以調整上方日期、類型或關鍵字篩選條件。</p>
             {transactions.length === 0 && (
-              <button 
+              <button
                 onClick={() => useStore.getState().fetchRemoteData()}
-                className="mt-4 text-xs bg-sky-500/20 hover:bg-sky-500/30 px-4 py-2 rounded-xl border border-sky-500/40 text-sky-300 font-bold active:scale-95 transition-all cursor-pointer"
+                className="mt-4 ds-btn bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/30 text-sky-700 dark:text-sky-300"
               >
                 立即從雲端試算表讀取
               </button>
@@ -872,22 +891,26 @@ export default function Transactions() {
             if (group.length === 1) {
               const t = group[0];
               return (
-                <div key={t.id || t.transaction_id || `tx-${idx}`} className="glass-panel border border-[var(--color-glass-border)] rounded-2xl p-4 transition-all hover:border-white/20 shadow-md">
+                <div key={t.id || t.transaction_id || `tx-${idx}`} className="ds-panel rounded-2xl p-4 transition-colors hover:border-[var(--border-strong)]">
                   <div className="flex items-start mb-2 gap-3">
-                    <div className="mt-1 w-10 h-10 shrink-0 rounded-xl bg-white/5 flex items-center justify-center shadow-inner">
+                    <div className="mt-0.5 w-10 h-10 shrink-0 rounded-xl ds-panel-elevated flex items-center justify-center">
                       {getIcon(t.type)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-start gap-2">
-                        <h3 className="font-bold text-[var(--color-text-main)] text-base break-words flex-1 min-w-0 leading-tight">
+                        <h3 className="font-bold text-[var(--text-primary)] text-base break-words flex-1 min-w-0 leading-tight">
                           {getTxProductName(t)}
                         </h3>
                         <div className="text-right shrink-0">
-                          <span className="text-[11px] text-[var(--color-text-dim)] font-mono block">
+                          <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums block">
                             {formatTxDate(t.date)}
                           </span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${
-                            isStockInType(t.type) ? 'bg-sky-500/20 text-sky-300' : isAdjustType(t.type) ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border inline-block mt-0.5 ${
+                            isStockInType(t.type)
+                              ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                              : isAdjustType(t.type)
+                                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                                : 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
                           }`}>
                             {getTypeLabel(t.type)}
                           </span>
@@ -895,38 +918,38 @@ export default function Transactions() {
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         {isForcedTx(t) && (
-                          <span className="bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-1">
+                          <span className="bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1">
                             ⚡ 強行出貨
                           </span>
                         )}
                         {getTxPlatform(t) && (
-                          <span className="bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                          <span className="bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-purple-500/25 px-1.5 py-0.5 rounded-md text-[10px] font-bold">
                             平台: {getTxPlatform(t)}
                           </span>
                         )}
                         {t.online_order_id && (
-                          <span 
+                          <span
                             onClick={() => setSearchTerm(t.online_order_id)}
-                            className="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-1.5 py-0.5 rounded text-[10px] font-bold font-mono hover:bg-sky-500/30 cursor-pointer transition-colors"
+                            className="bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25 px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono hover:bg-sky-500/20 cursor-pointer transition-colors"
                             title="點擊篩選此訂單的所有品項"
                           >
                             訂單: #{t.online_order_id}
                           </span>
                         )}
                         {t.po_id && (
-                          <span 
+                          <span
                             onClick={() => setSearchTerm(t.po_id)}
-                            className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded text-[10px] font-bold font-mono hover:bg-emerald-500/30 cursor-pointer transition-colors"
+                            className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono hover:bg-emerald-500/20 cursor-pointer transition-colors"
                             title="點擊篩選此採購單的所有進貨明細"
                           >
                             採購單: #{t.po_id}
                           </span>
                         )}
-                        <span className="text-[11px] text-[var(--color-text-dim)] font-mono bg-white/5 px-1.5 py-0.5 rounded">
+                        <span className="text-[11px] text-[var(--text-secondary)] font-mono ds-panel-elevated px-1.5 py-0.5 rounded-md">
                           PID: {t.product_id || '(非系統商品)'}
                         </span>
                         {(t.specification || getProductSpecification(t.product_id)) && (
-                          <span className="bg-white/5 px-1.5 py-0.5 rounded text-[10px] text-white/70">
+                          <span className="ds-panel-elevated px-1.5 py-0.5 rounded-md text-[10px] text-[var(--text-secondary)]">
                             規格: {t.specification || getProductSpecification(t.product_id)}
                           </span>
                         )}
@@ -934,79 +957,79 @@ export default function Transactions() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/5 text-sm">
+                  <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-[var(--border-hairline)] text-sm">
                     <div>
-                      <p className="text-[10px] text-[var(--color-text-dim)] uppercase font-bold">異動數量</p>
+                      <p className="text-[11px] text-[var(--text-muted)] font-semibold">異動數量</p>
                       {isAdjustType(t.type) ? (
-                        <div className="flex items-center gap-1">
-                          <p className="font-mono font-black text-base text-amber-400">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <p className="font-mono tabular-nums font-black text-base text-amber-600 dark:text-amber-400">
                             {formatAdjustQuantity(t).display}
                           </p>
-                          <span className="text-[10px] text-amber-300/80 bg-amber-500/10 px-1 rounded border border-amber-500/20 font-sans font-normal">
+                          <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded-md border border-amber-500/25 font-sans font-normal">
                             (變化量=最終)
                           </span>
                         </div>
                       ) : (
-                        <p className={`font-mono font-black text-base ${isStockInType(t.type) ? 'text-sky-400' : 'text-rose-400'}`}>
+                        <p className={`font-mono tabular-nums font-black text-base ${isStockInType(t.type) ? 'text-sky-600 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {isStockInType(t.type) ? `+${t.quantity}` : `-${t.quantity}`}
                         </p>
                       )}
                     </div>
                     <div>
-                      <p className="text-[10px] text-[var(--color-text-dim)] uppercase font-bold">
+                      <p className="text-[11px] text-[var(--text-muted)] font-semibold">
                         {t.online_order_id || (t.type && t.type.startsWith('stock_out ') && t.type !== 'stock_out') ? '訂單總售價' : isStockOutType(t.type) ? '出貨金額' : '進價金額'}
                       </p>
-                      <p className="font-mono font-black text-base text-[var(--color-accent-green)]">
+                      <p className="font-mono tabular-nums font-black text-base text-emerald-600 dark:text-emerald-400">
                         ${t.online_order_id ? (Number(t.price) || 0) : (Number(t.cost_price) || Number(t.price) || getProductCostPrice(t.product_id) || 0)}
                       </p>
                       {t.online_order_id && Number(t.cost_price) > 0 && (
-                        <p className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                        <p className="text-[10px] text-[var(--text-muted)] font-mono tabular-nums mt-0.5">
                           總進價: ${Number(t.cost_price).toLocaleString()}
                         </p>
                       )}
                     </div>
                     {isStockInType(t.type) && t.vendor_id && (
                       <div className="col-span-2">
-                        <p className="text-[10px] text-[var(--color-text-dim)] uppercase font-bold">供應商</p>
-                        <p className="font-medium text-[var(--color-text-main)] text-xs">{getVendorName(t.vendor_id)}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] font-semibold">供應商</p>
+                        <p className="font-medium text-[var(--text-primary)] text-xs">{getVendorName(t.vendor_id)}</p>
                       </div>
                     )}
                     {t.note && (
                       <div className="col-span-2">
-                        <p className="text-[10px] text-[var(--color-text-dim)] uppercase font-bold">備註</p>
-                        <p className="font-medium text-[var(--color-text-main)] text-xs bg-white/5 p-2 rounded-xl mt-0.5 border border-white/5 whitespace-pre-wrap">{t.note}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] font-semibold">備註</p>
+                        <p className="font-medium text-[var(--text-primary)] text-xs ds-panel-elevated p-2 rounded-lg mt-0.5 whitespace-pre-wrap">{t.note}</p>
                       </div>
                     )}
                     <div className="col-span-2 flex flex-wrap items-center gap-1.5 text-xs pt-1">
-                      <span className="bg-white/5 px-2 py-0.5 rounded-lg text-[var(--color-text-dim)]">{t.location || '倉庫'}</span>
-                      <span className="bg-white/5 px-2 py-0.5 rounded-lg text-[var(--color-text-dim)]">{t.floor || '1F'}</span>
-                      <span className="bg-white/5 px-2 py-0.5 rounded-lg text-[var(--color-text-dim)]">{t.area || 'A區'}</span>
-                      <span className="bg-white/5 px-2 py-0.5 rounded-lg text-[var(--color-text-dim)] ml-auto border border-white/10 opacity-70">
+                      <span className="ds-panel-elevated px-2 py-0.5 rounded-md text-[var(--text-secondary)]">{t.location || '倉庫'}</span>
+                      <span className="ds-panel-elevated px-2 py-0.5 rounded-md text-[var(--text-secondary)]">{t.floor || '1F'}</span>
+                      <span className="ds-panel-elevated px-2 py-0.5 rounded-md text-[var(--text-secondary)]">{t.area || 'A區'}</span>
+                      <span className="ds-panel-elevated px-2 py-0.5 rounded-md text-[var(--text-muted)] ml-auto">
                         經辦: {t.operator || 'staff'}
                       </span>
                     </div>
-                    
-                    <div className="col-span-2 flex justify-end gap-2 mt-2 pt-2 border-t border-white/5">
+
+                    <div className="col-span-2 flex justify-end gap-1.5 mt-2 pt-2.5 border-t border-[var(--border-hairline)]">
                       <button
                         onClick={() => setSelectedTxForView(t)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-[var(--color-text-dim)] hover:text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                        className="ds-btn ds-btn-secondary min-h-[36px] md:min-h-[30px] md:h-[30px] px-2.5 text-xs"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        詳情
+                        <span>詳情</span>
                       </button>
                       <button
                         onClick={() => setSelectedTxForEdit(t)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs font-bold text-sky-300 hover:bg-sky-500/20 active:scale-95 transition-all cursor-pointer"
+                        className="ds-btn min-h-[36px] md:min-h-[30px] md:h-[30px] px-2.5 text-xs bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/25 text-sky-700 dark:text-sky-300"
                       >
                         <Edit className="w-3.5 h-3.5" />
-                        編輯
+                        <span>編輯</span>
                       </button>
                       <button
                         onClick={() => setTxToDelete(t)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs font-bold text-rose-400 hover:bg-rose-500/20 active:scale-95 transition-all cursor-pointer"
+                        className="ds-btn min-h-[36px] md:min-h-[30px] md:h-[30px] px-2.5 text-xs bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/25 text-rose-700 dark:text-rose-300"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        刪除
+                        <span>刪除</span>
                       </button>
                     </div>
                   </div>
@@ -1020,17 +1043,17 @@ export default function Transactions() {
             const isOnlineOrder = !!(first.online_order_id && String(first.online_order_id).trim());
             const rawTxId = String(first.transaction_id || '').trim();
             const cleanBatchId = first.batch_id || first.batch_tx_id || (rawTxId.startsWith('TX_') ? rawTxId.replace(/_\d+$/, '') : rawTxId);
-            
+
             // Extract invoice number from note if any
             const invMatch = first.note ? (first.note.match(/單據號\s*[:：]\s*([^\s|/]+)/) || first.note.match(/\[(?:發票|單據|進貨單)\s*[:：]?\s*([^\]]+)\]/)) : null;
             const invNumber = invMatch ? invMatch[1].trim() : '';
 
-            const titleText = isOnlineOrder 
-              ? `🌐 網路訂單 #${first.online_order_id}` 
+            const titleText = isOnlineOrder
+              ? `🌐 網路訂單 #${first.online_order_id}`
               : isStockIn
                 ? (invNumber ? `📥 單據批次進貨 #${invNumber}` : (first.po_id ? `📥 採購進貨入庫 #${first.po_id}` : (cleanBatchId ? `📥 批次進貨入庫 #${cleanBatchId}` : '📥 批次進貨入庫群組')))
-                : cleanBatchId 
-                  ? `📦 批次出貨 #${cleanBatchId}` 
+                : cleanBatchId
+                  ? `📦 批次出貨 #${cleanBatchId}`
                   : '📦 多品項出貨群組';
 
             const totalQuantity = group.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
@@ -1044,114 +1067,120 @@ export default function Transactions() {
             }, 0);
 
             return (
-              <div key={first.online_order_id || cleanBatchId || first.transaction_id || `tx-group-${idx}`} className="glass-panel border border-[var(--color-glass-border)] rounded-2xl p-4 transition-all hover:border-white/20 shadow-md">
+              <div key={first.online_order_id || cleanBatchId || first.transaction_id || `tx-group-${idx}`} className="ds-panel rounded-2xl p-4 transition-colors hover:border-[var(--border-strong)]">
                 <div className="flex items-start mb-2 gap-3">
-                  <div className={`mt-1 w-10 h-10 shrink-0 rounded-xl border flex items-center justify-center shadow-inner ${
-                    isStockIn ? 'bg-sky-500/10 border-sky-500/20 text-sky-400' : 'bg-purple-500/10 border-purple-500/20 text-purple-400'
+                  <div className={`mt-0.5 w-10 h-10 shrink-0 rounded-xl border flex items-center justify-center ${
+                    isStockIn
+                      ? 'bg-sky-500/12 border-sky-500/25 text-sky-600 dark:text-sky-400'
+                      : 'bg-purple-500/12 border-purple-500/25 text-purple-600 dark:text-purple-400'
                   }`}>
                     {isStockIn ? <ArrowDownToLine className="w-5 h-5" /> : <Layers className="w-5 h-5" />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-black text-[var(--color-text-main)] text-base break-words flex items-center gap-2">
+                        <h3 className="font-bold text-[var(--text-primary)] text-base break-words flex items-center gap-2">
                           {titleText}
                         </h3>
                         {first.note && (
-                          <p className="text-xs text-sky-300 font-medium mt-1 break-words bg-white/5 p-2 rounded-xl border border-white/5">
+                          <p className="text-xs text-sky-700 dark:text-sky-300 font-medium mt-1.5 break-words ds-panel-elevated p-2 rounded-lg">
                             {first.note}
                           </p>
                         )}
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-[11px] text-[var(--color-text-dim)] font-mono block">
+                        <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums block">
                           {formatTxDate(first.date)}
                         </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${
-                          isStockIn ? 'bg-sky-500/20 text-sky-300' : 'bg-purple-500/20 text-purple-300'
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border inline-block mt-0.5 ${
+                          isStockIn
+                            ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                            : 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25'
                         }`}>
                           {isStockIn ? '進貨' : '出貨'} {group.length} 款商品
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-white/5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[var(--border-hairline)]">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <p className={`text-xs font-mono font-bold ${isStockIn ? 'text-sky-400' : 'text-rose-400'}`}>
+                        <p className={`text-xs font-mono tabular-nums font-bold ${isStockIn ? 'text-sky-600 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {isStockIn ? '總進貨件數: +' : '總出貨件數: -'}{totalQuantity} 件
                         </p>
-                        <p className="text-xs text-[var(--color-accent-green)] font-mono font-bold">
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 font-mono tabular-nums font-bold">
                           {isStockIn ? '進貨總金額: $' : '出貨總金額: $'}{totalAmount.toLocaleString()}
                         </p>
                       </div>
                       {group.length > 1 && (
                         <button
                           onClick={() => setGroupToDelete({ groupId: first.online_order_id || cleanBatchId || first.transaction_id, group })}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20 active:scale-95 transition-all cursor-pointer shadow-sm ml-auto"
+                          className="ds-btn min-h-[34px] md:min-h-[28px] md:h-[28px] px-2.5 bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/25 text-[11px] font-bold text-rose-700 dark:text-rose-300 ml-auto"
                           title={isStockIn ? "刪除整批進貨紀錄" : "刪除整張訂單紀錄"}
                         >
                           <Trash2 className="w-3 h-3" />
-                          {isStockIn ? "刪除整批進貨紀錄" : "刪除整張訂單紀錄"}
+                          <span>{isStockIn ? "刪除整批進貨紀錄" : "刪除整張訂單紀錄"}</span>
                         </button>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-white/5 text-sm space-y-2">
-                  <div className="flex flex-col gap-2 text-xs bg-black/20 rounded-xl p-2.5 border border-white/5">
+                <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] text-sm space-y-2">
+                  <div className="flex flex-col gap-2 text-xs ds-panel-elevated rounded-xl p-2.5">
                     {group.map((t, i) => {
                       const costVal = t.price || t.cost_price || getProductCostPrice(t.product_id) || 0;
                       return (
-                        <div key={t.id || t.transaction_id || i} className="flex flex-col border-b border-white/5 pb-2.5 mb-2 last:border-0 last:mb-0 last:pb-0">
+                        <div key={t.id || t.transaction_id || i} className="flex flex-col border-b border-[var(--border-hairline)] pb-2.5 mb-1 last:border-0 last:mb-0 last:pb-0">
                           <div className="flex justify-between items-start gap-2">
                             <div className="min-w-0 flex-1">
-                              <span className="block break-words leading-snug text-white font-bold text-sm">{getTxProductName(t)}</span>
-                              <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] text-[var(--color-text-dim)]">
+                              <span className="block break-words leading-snug text-[var(--text-primary)] font-bold text-sm">
+                                {getTxProductName(t)}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] text-[var(--text-secondary)]">
                                 {isForcedTx(t) && (
-                                  <span className="bg-red-500/20 text-red-300 px-1.5 py-0.5 rounded font-bold border border-red-500/30">
+                                  <span className="bg-rose-500/12 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 rounded-md font-bold border border-rose-500/25">
                                     ⚡ 強行出貨
                                   </span>
                                 )}
                                 {getTxPlatform(t) && (
-                                  <span className="bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-bold border border-purple-500/30">
+                                  <span className="bg-purple-500/12 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded-md font-bold border border-purple-500/25">
                                     平台: {getTxPlatform(t)}
                                   </span>
                                 )}
                                 {t.online_order_id && (
-                                  <span 
+                                  <span
                                     onClick={() => setSearchTerm(t.online_order_id)}
-                                    className="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-1.5 py-0.5 rounded text-[10px] font-bold font-mono hover:bg-sky-500/30 cursor-pointer transition-colors"
+                                    className="bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25 px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono hover:bg-sky-500/20 cursor-pointer transition-colors"
                                   >
                                     訂單: #{t.online_order_id}
                                   </span>
                                 )}
                                 {t.po_id && (
-                                  <span 
+                                  <span
                                     onClick={() => setSearchTerm(t.po_id)}
-                                    className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded text-[10px] font-bold font-mono hover:bg-emerald-500/30 cursor-pointer transition-colors"
+                                    className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono hover:bg-emerald-500/20 cursor-pointer transition-colors"
                                   >
                                     採購單: #{t.po_id}
                                   </span>
                                 )}
-                                <span className="bg-white/5 px-1.5 py-0.5 rounded font-mono">
+                                <span className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1.5 py-0.5 rounded-md font-mono">
                                   PID: {t.product_id || '(非系統商品)'}
                                 </span>
-                                <span className="bg-white/5 px-1.5 py-0.5 rounded">
-                                  金額: <span className="text-[var(--color-accent-green)] font-bold">${costVal}</span>
+                                <span className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1.5 py-0.5 rounded-md font-mono tabular-nums">
+                                  金額: <span className="text-emerald-600 dark:text-emerald-400 font-bold">${costVal}</span>
                                 </span>
                                 {t.specification && (
-                                  <span className="bg-white/5 px-1.5 py-0.5 rounded max-w-[120px] truncate" title={t.specification}>
+                                  <span className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1.5 py-0.5 rounded-md max-w-[120px] truncate" title={t.specification}>
                                     規格: {t.specification}
                                   </span>
                                 )}
                               </div>
                             </div>
-                            <span className={`font-mono font-black shrink-0 text-base ${
-                              isAdjustType(t.type) 
-                                ? 'text-amber-400' 
-                                : isStockInType(t.type) 
-                                  ? 'text-sky-400' 
-                                  : 'text-rose-400'
+                            <span className={`font-mono tabular-nums font-black shrink-0 text-base ${
+                              isAdjustType(t.type)
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : isStockInType(t.type)
+                                  ? 'text-sky-600 dark:text-sky-400'
+                                  : 'text-rose-600 dark:text-rose-400'
                             }`}>
                               {isAdjustType(t.type) ? formatAdjustQuantity(t).display : (isStockInType(t.type) ? `+${t.quantity}` : `-${t.quantity}`)}
                             </span>
@@ -1159,21 +1188,21 @@ export default function Transactions() {
                           <div className="flex justify-end gap-1.5 mt-2">
                             <button
                               onClick={() => setSelectedTxForView(t)}
-                              className="p-1.5 rounded-lg bg-white/5 text-[var(--color-text-dim)] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                              className="ds-icon-btn min-h-[36px] min-w-[36px] md:min-h-[28px] md:min-w-[28px] md:h-[28px] md:w-[28px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
                               title="詳情"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setSelectedTxForEdit(t)}
-                              className="p-1.5 rounded-lg bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                              className="ds-icon-btn min-h-[36px] min-w-[36px] md:min-h-[28px] md:min-w-[28px] md:h-[28px] md:w-[28px] bg-sky-500/12 border border-sky-500/25 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
                               title="編輯"
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setTxToDelete(t)}
-                              className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                              className="ds-icon-btn min-h-[36px] min-w-[36px] md:min-h-[28px] md:min-w-[28px] md:h-[28px] md:w-[28px] bg-rose-500/12 border border-rose-500/25 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20"
                               title="單獨刪除此品項"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1195,17 +1224,17 @@ export default function Transactions() {
             <button
               onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold disabled:opacity-40 disabled:pointer-events-none transition-all"
+              className="ds-btn ds-btn-secondary"
             >
               上一頁
             </button>
-            <span className="text-xs text-slate-400 font-mono font-bold">
+            <span className="text-xs text-[var(--text-secondary)] font-mono tabular-nums font-bold">
               第 {currentPage} / {totalPages} 頁
             </span>
             <button
               onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
               disabled={currentPage === totalPages}
-              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold disabled:opacity-40 disabled:pointer-events-none transition-all"
+              className="ds-btn ds-btn-secondary"
             >
               下一頁
             </button>
@@ -1215,123 +1244,124 @@ export default function Transactions() {
 
       {/* 詳情 Modal */}
       {selectedTxForView && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="glass-panel border border-white/10 rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-white/10">
-              <h2 className="text-sm font-bold text-[var(--color-text-main)] flex items-center gap-2">
+        <div className="ds-modal-backdrop animate-in fade-in" onClick={() => setSelectedTxForView(null)}>
+          <div className="ds-modal-panel max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)]">
+              <h2 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                 {getIcon(selectedTxForView.type)}
                 <span>{getTypeLabel(selectedTxForView.type)} 交易詳情</span>
               </h2>
-              <button 
+              <button
                 onClick={() => setSelectedTxForView(null)}
-                className="p-1 px-[7px] rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-text-dim)] cursor-pointer"
+                className="ds-icon-btn ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label="關閉詳情"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">交易編號</span>
-                <span className="col-span-2 text-white font-mono break-all">{selectedTxForView.transaction_id || '-'}</span>
+            <div className="space-y-2 text-xs overflow-y-auto custom-scrollbar pr-1">
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">交易編號</span>
+                <span className="col-span-2 text-[var(--text-primary)] font-mono break-all">{selectedTxForView.transaction_id || '-'}</span>
               </div>
               {selectedTxForView.po_id && (
-                <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5 bg-emerald-500/10 p-2 rounded-xl border border-emerald-500/20">
-                  <span className="text-emerald-300 font-bold">關聯採購單</span>
-                  <span className="col-span-2 text-emerald-200 font-mono font-extrabold break-all flex items-center justify-between">
+                <div className="grid grid-cols-3 gap-2 py-2 bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/25">
+                  <span className="text-emerald-700 dark:text-emerald-300 font-bold">關聯採購單</span>
+                  <span className="col-span-2 text-emerald-800 dark:text-emerald-200 font-mono font-bold break-all flex items-center justify-between gap-2">
                     <span>#{selectedTxForView.po_id}</span>
-                    <Link to="/purchases" className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 px-2 py-0.5 rounded text-emerald-300 border border-emerald-500/30 transition-colors">
+                    <Link to="/purchases" className="text-[11px] bg-emerald-500/15 hover:bg-emerald-500/25 px-2 py-0.5 rounded-md text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition-colors whitespace-nowrap">
                       查看採購訂單
                     </Link>
                   </span>
                 </div>
               )}
               {selectedTxForView.online_order_id && (
-                <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                  <span className="text-[var(--color-text-dim)]">網路訂單號</span>
-                  <span className="col-span-2 text-sky-400 font-mono font-bold break-all">#{selectedTxForView.online_order_id}</span>
+                <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                  <span className="text-[var(--text-muted)]">網路訂單號</span>
+                  <span className="col-span-2 text-sky-600 dark:text-sky-400 font-mono font-bold break-all">#{selectedTxForView.online_order_id}</span>
                 </div>
               )}
               {getTxPlatform(selectedTxForView) && (
-                <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                  <span className="text-[var(--color-text-dim)]">平台通路</span>
-                  <span className="col-span-2 text-purple-300 font-bold">{getTxPlatform(selectedTxForView)}</span>
+                <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                  <span className="text-[var(--text-muted)]">平台通路</span>
+                  <span className="col-span-2 text-purple-700 dark:text-purple-300 font-bold">{getTxPlatform(selectedTxForView)}</span>
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">商品名稱</span>
-                <span className="col-span-2 text-white font-bold">{getTxProductName(selectedTxForView)}</span>
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">商品名稱</span>
+                <span className="col-span-2 text-[var(--text-primary)] font-bold">{getTxProductName(selectedTxForView)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">商品編號(PID)</span>
-                <span className="col-span-2 text-white font-mono">{selectedTxForView.product_id || '(非系統商品)'}</span>
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">商品編號(PID)</span>
+                <span className="col-span-2 text-[var(--text-primary)] font-mono">{selectedTxForView.product_id || '(非系統商品)'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">異動數量</span>
-                <span className="col-span-2 font-bold font-mono">
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">異動數量</span>
+                <span className="col-span-2 font-bold font-mono tabular-nums">
                   {isAdjustType(selectedTxForView.type) ? (
-                    <span className="text-amber-400">
-                      {formatAdjustQuantity(selectedTxForView).display} <span className="text-xs text-amber-300/80 font-normal font-sans">(變化量=最終數量)</span>
+                    <span className="text-amber-600 dark:text-amber-400">
+                      {formatAdjustQuantity(selectedTxForView).display} <span className="text-xs text-amber-700/80 dark:text-amber-300/80 font-normal font-sans">(變化量=最終數量)</span>
                     </span>
                   ) : (
-                    <span className={isStockInType(selectedTxForView.type) ? 'text-sky-400' : 'text-rose-400'}>
+                    <span className={isStockInType(selectedTxForView.type) ? 'text-sky-600 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}>
                       {isStockInType(selectedTxForView.type) ? `+${selectedTxForView.quantity}` : `-${selectedTxForView.quantity}`}
                     </span>
                   )}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">
                   {selectedTxForView.online_order_id ? '訂單總售價' : (isStockInType(selectedTxForView.type) || isStockOutType(selectedTxForView.type) ? '單件進價 (單價)' : '金額 / 價格')}
                 </span>
-                <span className="col-span-2 text-[var(--color-accent-green)] font-bold font-mono">
+                <span className="col-span-2 text-emerald-600 dark:text-emerald-400 font-bold font-mono tabular-nums">
                   ${selectedTxForView.price || 0}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">總進價成本</span>
-                <span className="col-span-2 text-white font-mono">
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">總進價成本</span>
+                <span className="col-span-2 text-[var(--text-primary)] font-mono tabular-nums">
                   ${selectedTxForView.cost_price || 0}
                 </span>
               </div>
               {selectedTxForView.vendor_id && (
-                <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                  <span className="text-[var(--color-text-dim)]">供應商</span>
-                  <span className="col-span-2 text-white">{getVendorName(selectedTxForView.vendor_id)}</span>
+                <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                  <span className="text-[var(--text-muted)]">供應商</span>
+                  <span className="col-span-2 text-[var(--text-primary)]">{getVendorName(selectedTxForView.vendor_id)}</span>
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">批次規格</span>
-                <span className="col-span-2 text-white">{selectedTxForView.specification || '無'}</span>
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">批次規格</span>
+                <span className="col-span-2 text-[var(--text-primary)]">{selectedTxForView.specification || '無'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">存儲位置</span>
-                <span className="col-span-2 text-white">
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">存儲位置</span>
+                <span className="col-span-2 text-[var(--text-primary)]">
                   {selectedTxForView.location || '倉庫'} - {selectedTxForView.floor || '1F'} - {selectedTxForView.area || 'A區'}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">異動時間</span>
-                <span className="col-span-2 text-white font-mono">{formatTxDate(selectedTxForView.date)}</span>
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">異動時間</span>
+                <span className="col-span-2 text-[var(--text-primary)] font-mono tabular-nums">{formatTxDate(selectedTxForView.date)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 py-1 border-b border-white/5">
-                <span className="text-[var(--color-text-dim)]">經辦人員</span>
-                <span className="col-span-2 text-white">{selectedTxForView.operator || 'staff'}</span>
+              <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-[var(--border-hairline)]">
+                <span className="text-[var(--text-muted)]">經辦人員</span>
+                <span className="col-span-2 text-[var(--text-primary)]">{selectedTxForView.operator || 'staff'}</span>
               </div>
               {selectedTxForView.note && (
                 <div className="pt-1.5">
-                  <p className="text-[var(--color-text-dim)] mb-1 font-bold">備註說明</p>
-                  <p className="bg-white/5 p-2.5 rounded-xl text-white text-[11px] whitespace-pre-wrap leading-relaxed border border-white/5">
+                  <p className="text-[var(--text-muted)] mb-1 font-semibold">備註說明</p>
+                  <p className="ds-panel-elevated p-2.5 rounded-xl text-[var(--text-primary)] text-xs whitespace-pre-wrap leading-relaxed">
                     {selectedTxForView.note}
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="pt-3 flex justify-end">
+            <div className="pt-2 flex justify-end border-t border-[var(--border-hairline)]">
               <button
                 onClick={() => setSelectedTxForView(null)}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 text-[var(--color-text-main)] rounded-xl text-xs font-bold transition-all cursor-pointer"
+                className="ds-btn ds-btn-secondary"
               >
                 關閉
               </button>
@@ -1342,8 +1372,9 @@ export default function Transactions() {
 
       {/* 編輯 Modal */}
       {selectedTxForEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <form 
+        <div className="ds-modal-backdrop animate-in fade-in" onClick={() => !isSavingEdit && setSelectedTxForEdit(null)}>
+          <form
+            onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
               e.preventDefault();
               if (isSavingEdit) return;
@@ -1375,169 +1406,169 @@ export default function Transactions() {
                 setIsSavingEdit(false);
               }
             }}
-            className="glass-panel border border-white/10 rounded-2xl w-full max-w-sm p-5 max-h-[85vh] overflow-y-auto space-y-3.5 shadow-2xl"
+            className="ds-modal-panel max-w-md p-5 space-y-4"
           >
-            <div className="flex justify-between items-center pb-2 border-b border-white/10">
-              <h2 className="text-sm font-bold text-[var(--color-text-main)]">
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)]">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
                 編輯 {getTypeLabel(selectedTxForEdit.type)} 紀錄
               </h2>
-              <button 
+              <button
                 type="button"
                 disabled={isSavingEdit}
                 onClick={() => setSelectedTxForEdit(null)}
-                className="p-1 px-[7px] rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-text-dim)] cursor-pointer disabled:opacity-50"
+                className="ds-icon-btn ds-panel-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                aria-label="關閉編輯"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs text-[var(--color-text-main)]">
+            <div className="space-y-3 text-xs text-[var(--text-primary)] overflow-y-auto custom-scrollbar pr-1">
               <div>
-                <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-1">商品名稱 (唯讀)</label>
-                <div className="p-2 bg-white/5 rounded-xl text-white/70 border border-white/5 font-bold">
+                <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">商品名稱 (唯讀)</label>
+                <div className="p-2.5 ds-panel-elevated rounded-xl text-[var(--text-primary)] font-bold">
                   {getTxProductName(selectedTxForEdit)}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
                     {isAdjustType(selectedTxForEdit.type) ? '調整後最終庫存' : '異動數量'}
                   </label>
                   <QuantityInput
                     min={isAdjustType(selectedTxForEdit.type) ? 0 : 1}
                     value={editQty}
                     onChange={(val) => setEditQty(val)}
-                    className="!bg-[#1e293b]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">規格說明</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">規格說明</label>
+                  <input
                     type="text"
                     value={editSpec}
                     onChange={(e) => setEditSpec(e.target.value)}
                     placeholder="如: 紅色 / 500ml"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input"
                   />
                 </div>
               </div>
 
               {isStockInType(selectedTxForEdit.type) ? (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">進價成本 ($)</label>
-                    <input 
+                    <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">進價成本 ($)</label>
+                    <input
                       type="number"
                       step="any"
                       value={editCost}
                       onChange={(e) => setEditCost(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                      className="ds-input font-mono tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">供應商</label>
+                    <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">供應商</label>
                     <select
                       value={editVendor}
                       onChange={(e) => setEditVendor(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                      className="ds-input"
                     >
-                      <option value="" className="bg-[#0f172a]">未指定</option>
+                      <option value="">未指定</option>
                       {vendors.map(v => (
-                        <option key={v.vendor_id} value={v.vendor_id} className="bg-[#0f172a]">{v.vendor_name}</option>
+                        <option key={v.vendor_id} value={v.vendor_id}>{v.vendor_name}</option>
                       ))}
                     </select>
                   </div>
                 </div>
               ) : (
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">售價/出貨金額 ($)</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">售價/出貨金額 ($)</label>
+                  <input
                     type="number"
                     step="any"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input font-mono tabular-nums"
                   />
                 </div>
               )}
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">地點</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">地點</label>
+                  <input
                     type="text"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">樓層</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">樓層</label>
+                  <input
                     type="text"
                     value={editFloor}
                     onChange={(e) => setEditFloor(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">區域</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">區域</label>
+                  <input
                     type="text"
                     value={editArea}
                     onChange={(e) => setEditArea(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">異動時間</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">異動時間</label>
+                  <input
                     type="text"
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
                     placeholder="YYYY-MM-DD HH:mm:ss"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500 font-mono"
+                    className="ds-input font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">經辦人員</label>
-                  <input 
+                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">經辦人員</label>
+                  <input
                     type="text"
                     value={editOperator}
                     onChange={(e) => setEditOperator(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                    className="ds-input"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-[var(--color-text-dim)] uppercase mb-0.5">備註說明</label>
-                <textarea 
+                <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">備註說明</label>
+                <textarea
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
                   rows={3}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-xs text-white outline-none focus:border-sky-500"
+                  className="ds-textarea"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-hairline)]">
               <button
                 type="button"
                 disabled={isSavingEdit}
                 onClick={() => setSelectedTxForEdit(null)}
-                className="px-3 py-2 bg-white/5 hover:bg-white/10 text-[var(--color-text-dim)] rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                className="ds-btn ds-btn-secondary"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={isSavingEdit}
-                className="px-4 py-2 bg-[var(--color-accent-blue)] text-[#0f172a] rounded-xl text-xs font-black transition-all hover:brightness-110 active:scale-95 cursor-pointer disabled:opacity-50"
+                className="ds-btn ds-btn-primary"
               >
                 {isSavingEdit ? '儲存中...' : '儲存變更'}
               </button>
@@ -1553,38 +1584,38 @@ export default function Transactions() {
           ? formatAdjustQuantity(txToDelete).display
           : `${txToDelete.quantity} 件`;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-            <div className="glass-panel border border-red-500/30 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
-              <div className="flex items-center gap-3 text-red-400">
-                <Trash2 className="w-6 h-6 shrink-0" />
-                <h2 className="text-base font-bold text-white">確認刪除此筆交易紀錄？</h2>
+          <div className="ds-modal-backdrop animate-in fade-in" onClick={() => !isDeleting && setTxToDelete(null)}>
+            <div className="ds-modal-panel max-w-md border-rose-500/35 p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+                <Trash2 className="w-5 h-5 shrink-0" />
+                <h2 className="text-base font-bold text-[var(--text-primary)]">確認刪除此筆交易紀錄？</h2>
               </div>
-              
-              <div className="text-xs text-slate-300 bg-white/5 p-3 rounded-xl border border-white/5 space-y-1.5">
-                <p><span className="text-slate-400">商品名稱：</span><span className="text-white font-bold">{getTxProductName(txToDelete)}</span></p>
-                <p><span className="text-slate-400">異動類型：</span><span className="text-white">{getTypeLabel(txToDelete.type)} ({qtyDisplay})</span></p>
-                <p><span className="text-slate-400">異動時間：</span><span className="text-white font-mono">{formatTxDate(txToDelete.date)}</span></p>
+
+              <div className="text-xs text-[var(--text-secondary)] ds-panel-elevated p-3 rounded-xl space-y-1.5">
+                <p><span className="text-[var(--text-muted)]">商品名稱：</span><span className="text-[var(--text-primary)] font-bold">{getTxProductName(txToDelete)}</span></p>
+                <p><span className="text-[var(--text-muted)]">異動類型：</span><span className="text-[var(--text-primary)]">{getTypeLabel(txToDelete.type)} ({qtyDisplay})</span></p>
+                <p><span className="text-[var(--text-muted)]">異動時間：</span><span className="text-[var(--text-primary)] font-mono tabular-nums">{formatTxDate(txToDelete.date)}</span></p>
                 {txToDelete.online_order_id && (
-                  <p><span className="text-slate-400">網路訂單：</span><span className="text-sky-300 font-mono">#{txToDelete.online_order_id}</span></p>
+                  <p><span className="text-[var(--text-muted)]">網路訂單：</span><span className="text-sky-600 dark:text-sky-300 font-mono">#{txToDelete.online_order_id}</span></p>
                 )}
               </div>
 
-              <p className="text-[11px] text-amber-300/90 leading-relaxed bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
+              <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/25">
                 ⚠️ 提示：刪除此筆紀錄將會自動反向校正目前庫存量（進貨紀錄刪除會扣減庫存，出貨紀錄刪除會回補庫存，盤點調整刪除會反向抵銷異動量）。
               </p>
 
               {linkedPoIds.length > 0 && (
-                <p className="text-[11px] text-sky-300 leading-relaxed bg-sky-500/10 p-2.5 rounded-xl border border-sky-500/20">
+                <p className="text-[11px] text-sky-800 dark:text-sky-300 leading-relaxed bg-sky-500/10 p-2.5 rounded-xl border border-sky-500/25">
                   📦 連動通知：此進貨紀錄關聯採購單 ({linkedPoIds.join(', ')})，刪除後系統將同步重算採購單已到貨數量與狀態。
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setTxToDelete(null)}
-                  className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                  className="ds-btn ds-btn-secondary"
                 >
                   取消
                 </button>
@@ -1601,7 +1632,7 @@ export default function Transactions() {
                       setIsDeleting(false);
                     }
                   }}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black transition-all active:scale-95 cursor-pointer shadow-lg shadow-red-600/30 disabled:opacity-50"
+                  className="ds-btn bg-rose-600 hover:bg-rose-500 text-white border border-transparent"
                 >
                   {isDeleting ? '刪除中...' : '確認刪除'}
                 </button>
@@ -1615,21 +1646,21 @@ export default function Transactions() {
       {groupToDelete && (() => {
         const linkedPoIds = getLinkedPoIdsForTxs(groupToDelete.group);
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-            <div className="glass-panel border border-red-500/30 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
-              <div className="flex items-center gap-3 text-red-400">
-                <Trash2 className="w-6 h-6 shrink-0" />
-                <h2 className="text-base font-bold text-white">確認刪除整批交易紀錄？</h2>
+          <div className="ds-modal-backdrop animate-in fade-in" onClick={() => !isDeleting && setGroupToDelete(null)}>
+            <div className="ds-modal-panel max-w-md border-rose-500/35 p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+                <Trash2 className="w-5 h-5 shrink-0" />
+                <h2 className="text-base font-bold text-[var(--text-primary)]">確認刪除整批交易紀錄？</h2>
               </div>
-              
-              <div className="text-xs text-slate-300 bg-white/5 p-3 rounded-xl border border-white/5 space-y-2 max-h-48 overflow-y-auto">
-                <p className="text-sky-300 font-bold">單據/群組編號: #{groupToDelete.groupId}</p>
-                <p className="text-slate-400">包含以下 {groupToDelete.group.length} 個品項異動明細：</p>
-                <div className="space-y-1 pt-1 border-t border-white/5">
+
+              <div className="text-xs text-[var(--text-secondary)] ds-panel-elevated p-3 rounded-xl space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                <p className="text-sky-700 dark:text-sky-300 font-bold font-mono">單據/群組編號: #{groupToDelete.groupId}</p>
+                <p className="text-[var(--text-muted)]">包含以下 {groupToDelete.group.length} 個品項異動明細：</p>
+                <div className="space-y-1 pt-1.5 border-t border-[var(--border-hairline)]">
                   {groupToDelete.group.map((item, idx) => (
-                    <div key={idx} className="flex justify-between text-[11px] text-white/90">
-                      <span className="truncate max-w-[180px]">{getTxProductName(item)}</span>
-                      <span className="font-mono font-bold text-rose-400">
+                    <div key={idx} className="flex justify-between text-[11px] text-[var(--text-primary)] gap-2">
+                      <span className="truncate">{getTxProductName(item)}</span>
+                      <span className="font-mono tabular-nums font-bold text-rose-600 dark:text-rose-400 shrink-0">
                         {isAdjustType(item.type) ? formatAdjustQuantity(item).display : `x${item.quantity}`}
                       </span>
                     </div>
@@ -1637,22 +1668,22 @@ export default function Transactions() {
                 </div>
               </div>
 
-              <p className="text-[11px] text-amber-300/90 leading-relaxed bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
+              <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/25">
                 ⚠️ 提示：刪除整批交易紀錄將會自動反向校正所有品項的對應庫存量。
               </p>
 
               {linkedPoIds.length > 0 && (
-                <p className="text-[11px] text-sky-300 leading-relaxed bg-sky-500/10 p-2.5 rounded-xl border border-sky-500/20">
+                <p className="text-[11px] text-sky-800 dark:text-sky-300 leading-relaxed bg-sky-500/10 p-2.5 rounded-xl border border-sky-500/25">
                   📦 連動通知：此批進貨紀錄關聯採購單 ({linkedPoIds.join(', ')})，刪除後系統將同步重算採購單已到貨數量與狀態。
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setGroupToDelete(null)}
-                  className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                  className="ds-btn ds-btn-secondary"
                 >
                   取消
                 </button>
@@ -1670,7 +1701,7 @@ export default function Transactions() {
                       setIsDeleting(false);
                     }
                   }}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black transition-all active:scale-95 cursor-pointer shadow-lg shadow-red-600/30 disabled:opacity-50"
+                  className="ds-btn bg-rose-600 hover:bg-rose-500 text-white border border-transparent"
                 >
                   {isDeleting ? '刪除中...' : '確認刪除整批紀錄'}
                 </button>

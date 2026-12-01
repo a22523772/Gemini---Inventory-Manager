@@ -1,26 +1,24 @@
-import React, { useState, useMemo } from 'react';
-import { useStore, getOnOrderStockQty, getProductStatusInfo } from '../store/useStore';
-import { 
-  Search, 
-  Copy, 
-  Check, 
-  SlidersHorizontal, 
-  Building2, 
-  Package, 
-  AlertTriangle, 
-  FileSpreadsheet, 
-  PauseCircle, 
-  PlayCircle, 
-  Sliders, 
-  TrendingDown, 
-  DollarSign, 
-  Layers, 
-  ArrowUpDown,
-  ExternalLink,
+import React, { useState, useMemo, useEffect } from 'react';
+import { useStore, createOnOrderLookup, getProductStatusInfo } from '../store/useStore';
+import { Stock } from '../lib/db';
+import {
+  Search,
+  Copy,
+  Check,
+  Building2,
+  Package,
+  AlertTriangle,
+  FileSpreadsheet,
+  PauseCircle,
+  PlayCircle,
+  Sliders,
+  Layers,
   Pencil,
   X,
   Truck,
-  Calendar
+  Calendar,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProductSpecStockBadges from './ProductSpecStockBadges';
@@ -31,15 +29,15 @@ interface ProductCompactViewProps {
 }
 
 export default function ProductCompactView({ onOpenAdjustModal }: ProductCompactViewProps) {
-  const { 
-    products, 
-    stock, 
-    vendors, 
+  const {
+    products,
+    stock,
+    vendors,
     purchaseOrders,
     transactions,
     operator,
-    toggleOutOfStock, 
-    showToast 
+    toggleOutOfStock,
+    showToast
   } = useStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,27 +48,32 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
   const [sortBy, setSortBy] = useState<'name' | 'stock_asc' | 'stock_desc' | 'cost_desc' | 'replenish_desc'>('stock_asc');
   const [copiedLine, setCopiedLine] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(30);
 
-  // Vendor lookup map
   const vendorMap = useMemo(() => new Map(vendors.map(v => [v.vendor_id, v.vendor_name])), [vendors]);
 
-  // Aggregate stock by product_id
   const stockMap = useMemo(() => {
-    const map = new Map<string, { total: number; entries: any[] }>();
+    const map = new Map<string, { total: number; entries: Stock[] }>();
     stock.forEach(s => {
-      const pid = s.product_id;
+      const pid = String(s.product_id || '').trim().toLowerCase();
       if (!pid) return;
-      if (!map.has(pid)) {
-        map.set(pid, { total: 0, entries: [] });
+      let entry = map.get(pid);
+      if (!entry) {
+        entry = { total: 0, entries: [] };
+        map.set(pid, entry);
       }
-      const entry = map.get(pid)!;
       entry.total += Number(s.quantity) || 0;
       entry.entries.push(s);
     });
     return map;
   }, [stock]);
 
-  // Unique list of vendors and categories for dropdowns
+  const onOrderLookup = useMemo(
+    () => createOnOrderLookup(purchaseOrders, transactions),
+    [purchaseOrders, transactions]
+  );
+
   const vendorOptions = useMemo(() => {
     const vIds = new Set(products.map(p => p.vendor_id).filter(Boolean));
     vendors.forEach(v => {
@@ -87,39 +90,30 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
       .sort((a, b) => a.localeCompare(b, 'zh-HK'));
   }, [products]);
 
-  // Prepared items with computed metrics
   const items = useMemo(() => {
     return products.map(p => {
-      const stockData = stockMap.get(p.product_id) || { total: 0, entries: [] };
+      const cleanPid = String(p.product_id || '').trim().toLowerCase();
+      const stockData = stockMap.get(cleanPid) || { total: 0, entries: [] };
       const currentStock = stockData.total;
-      
+
       const rawMin = p.min_stock;
-      const minStock = (typeof rawMin === 'number' && !isNaN(rawMin)) 
-        ? rawMin 
-        : (rawMin !== undefined && rawMin !== null && (rawMin as any) !== '' && !isNaN(Number(rawMin))) 
-          ? Number(rawMin) 
+      const minStock = (typeof rawMin === 'number' && !isNaN(rawMin))
+        ? rawMin
+        : (rawMin !== undefined && rawMin !== null && (rawMin as any) !== '' && !isNaN(Number(rawMin)))
+          ? Number(rawMin)
           : 5;
 
       const statusInfo = getProductStatusInfo(p);
       const isOutOfStock = statusInfo.isPaused;
       const isOut = currentStock <= 0;
       const isLow = !isOut && currentStock <= minStock;
-      
-      // Suggested order quantity (if stock is below alert threshold)
+
       const suggestedOrderQty = (isOut || isLow) && !isOutOfStock
         ? Math.max(minStock * 2 - currentStock, minStock > 0 ? minStock : 10)
         : 0;
 
-      // On-order stock (from pending/partial purchase orders across all specs of this product)
-      const onOrderQty = getOnOrderStockQty(purchaseOrders, p.product_id, undefined, transactions);
-      const activePOs = purchaseOrders.filter(po => 
-        (po.status === 'pending' || po.status === 'partial') &&
-        (po.items || []).some(it => {
-          const matchPid = it.product_id === p.product_id || (!it.product_id && it.name?.trim() === p.name?.trim());
-          const remaining = Math.max(0, Number(it.ordered_quantity || 0) - Number(it.received_quantity || 0));
-          return matchPid && remaining > 0;
-        })
-      );
+      const onOrderQty = onOrderLookup.getQty(p.product_id);
+      const activePOsCount = onOrderLookup.getActivePoCount(p.product_id);
 
       const costPrice = Number(p.cost_price) || 0;
       const totalCostValue = costPrice * currentStock;
@@ -149,13 +143,12 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
         is_low: isLow,
         suggested_order_qty: suggestedOrderQty,
         on_order_qty: onOrderQty,
-        active_pos_count: activePOs.length,
+        active_pos_count: activePOsCount,
         total_cost_value: totalCostValue
       };
     });
-  }, [products, stockMap, vendorMap, purchaseOrders]);
+  }, [products, stockMap, vendorMap, onOrderLookup]);
 
-  // Filtered items
   const filteredItems = useMemo(() => {
     return items.filter(item => {
       if (!matchesSearchableFilter(selectedVendor, item.vendor_id, item.vendor_name, 'ALL')) return false;
@@ -195,7 +188,17 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
     });
   }, [items, selectedVendor, selectedCategory, hideOutOfStock, onlyLowStock, searchTerm, sortBy]);
 
-  // Summary statistics for current filter
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedVendor, selectedCategory, hideOutOfStock, onlyLowStock, sortBy, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredItems.slice(start, start + pageSize);
+  }, [filteredItems, safePage, pageSize]);
+
   const stats = useMemo(() => {
     let totalUnits = 0;
     let totalVal = 0;
@@ -222,7 +225,6 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
     };
   }, [filteredItems]);
 
-  // Export to TSV / Excel copy
   const copyTsvTable = () => {
     if (filteredItems.length === 0) {
       showToast('⚠️ 目前沒有符合條件的商品');
@@ -251,14 +253,13 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
     });
   };
 
-  // Export Line Order Message formatted specifically for vendor ordering
   const copyLineOrderFormat = () => {
     if (filteredItems.length === 0) {
       showToast('⚠️ 目前沒有符合條件的商品');
       return;
     }
 
-    const vendorLabel = selectedVendor !== 'ALL' 
+    const vendorLabel = selectedVendor !== 'ALL'
       ? (isKeywordFilter(selectedVendor) ? `關鍵字:${extractFilterKeyword(selectedVendor)}` : (vendorMap.get(selectedVendor) || selectedVendor))
       : '全部廠商';
 
@@ -290,7 +291,6 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
     });
   };
 
-  // CSV file download
   const exportCsv = () => {
     if (filteredItems.length === 0) {
       showToast('⚠️ 目前沒有可匯出的商品資料');
@@ -331,29 +331,27 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#0b1120] text-slate-100">
-      {/* Top Header & Vendor Selector Toolbar */}
-      <div className="p-4 bg-[#0f172a]/95 border-b border-white/10 space-y-3 shrink-0">
+    <div className="space-y-3">
+      {/* Top Toolbar */}
+      <div className="ds-panel rounded-2xl p-3 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
-                📋 商品庫存簡覽 (廠商訂貨模式)
-                <span className="text-xs font-mono font-normal text-slate-400 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
-                  {filteredItems.length} 款商品
-                </span>
-              </h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              專為向廠商叫貨訂購打造：簡單、清晰看懂全部商品即時庫存，支援一鍵複製 LINE 訂貨清單
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2 flex-wrap">
+              <span>商品庫存簡覽 (廠商訂貨模式)</span>
+              <span className="text-xs font-mono font-normal text-[var(--text-muted)]">
+                · {filteredItems.length} 款商品
+              </span>
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              專為向廠商叫貨訂購打造：清晰掌握全部商品即時庫存，支援一鍵複製 LINE 訂貨清單
             </p>
           </div>
 
-          {/* Action buttons */}
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={copyLineOrderFormat}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
+              className="ds-btn bg-emerald-600 hover:bg-emerald-500 text-white"
               title="將當前清單轉為 LINE 訂貨格式"
             >
               {copiedLine ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -361,17 +359,19 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
             </button>
 
             <button
+              type="button"
               onClick={copyTsvTable}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 font-bold rounded-xl text-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              className="ds-btn ds-btn-secondary"
               title="複製為 Excel 表格"
             >
-              {copiedTsv ? <Check className="w-4 h-4" /> : <FileSpreadsheet className="w-4 h-4 text-emerald-400" />}
+              {copiedTsv ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
               <span>複製 Excel 表格</span>
             </button>
 
             <button
+              type="button"
               onClick={exportCsv}
-              className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold rounded-xl text-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              className="ds-btn ds-btn-secondary"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>匯出 CSV</span>
@@ -379,62 +379,62 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
           </div>
         </div>
 
-        {/* Metric mini statistics strip */}
+        {/* Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-          <div className="bg-black/30 border border-white/5 rounded-xl px-3 py-2">
-            <span className="text-[11px] text-slate-400 block font-medium">在庫總件數</span>
-            <span className="text-lg font-black font-mono text-emerald-400">
-              {stats.totalUnits.toLocaleString()} <span className="text-xs font-normal text-slate-400">件</span>
+          <div className="ds-panel-elevated rounded-xl px-3 py-2">
+            <span className="text-xs text-[var(--text-muted)] block font-medium">在庫總件數</span>
+            <span className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+              {stats.totalUnits.toLocaleString()} <span className="text-xs font-normal text-[var(--text-muted)]">件</span>
             </span>
           </div>
 
-          <div className="bg-black/30 border border-white/5 rounded-xl px-3 py-2">
-            <span className="text-[11px] text-slate-400 block font-medium">總庫存進價價值</span>
-            <span className="text-lg font-black font-mono text-sky-400">
+          <div className="ds-panel-elevated rounded-xl px-3 py-2">
+            <span className="text-xs text-[var(--text-muted)] block font-medium">總庫存進價價值</span>
+            <span className="text-lg font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400">
               ${stats.totalVal.toLocaleString()}
             </span>
           </div>
 
-          <div 
+          <button
+            type="button"
             onClick={() => setOnlyLowStock(!onlyLowStock)}
-            className={`border rounded-xl px-3 py-2 cursor-pointer transition-all ${
-              onlyLowStock 
-                ? 'bg-amber-500/20 border-amber-500/50 text-amber-200' 
-                : 'bg-black/30 border-white/5 hover:border-amber-500/30'
+            className={`text-left border rounded-xl px-3 py-2 cursor-pointer transition-all ${
+              onlyLowStock
+                ? 'bg-amber-500/15 border-amber-500/45'
+                : 'ds-panel-elevated hover:border-amber-500/35'
             }`}
           >
-            <div className="flex justify-between items-center">
-              <span className="text-[11px] text-slate-400 block font-medium">需補貨品項 (缺貨/低庫存)</span>
-              {onlyLowStock && <span className="text-[9px] font-bold bg-amber-500 text-black px-1.5 rounded">篩選中</span>}
+            <div className="flex justify-between items-center gap-1">
+              <span className="text-xs text-[var(--text-muted)] font-medium truncate">需補貨品項</span>
+              {onlyLowStock && <span className="text-[10px] font-bold bg-amber-500 text-slate-950 px-1.5 rounded">篩選中</span>}
             </div>
-            <span className={`text-lg font-black font-mono ${stats.needReplenishCount > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
-              {stats.needReplenishCount} <span className="text-xs font-normal text-slate-400">款 (缺貨: {stats.outCount})</span>
+            <span className={`text-lg font-bold font-mono tabular-nums ${stats.needReplenishCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-[var(--text-muted)]'}`}>
+              {stats.needReplenishCount} <span className="text-xs font-normal text-[var(--text-muted)]">款 (缺 {stats.outCount})</span>
             </span>
-          </div>
+          </button>
 
-          <div 
+          <button
+            type="button"
             onClick={() => setHideOutOfStock(!hideOutOfStock)}
-            className={`border rounded-xl px-3 py-2 cursor-pointer transition-all ${
-              hideOutOfStock 
-                ? 'bg-amber-500/20 border-amber-500/50 text-amber-200' 
-                : 'bg-black/30 border-white/5 hover:border-amber-500/30'
+            className={`text-left border rounded-xl px-3 py-2 cursor-pointer transition-all ${
+              hideOutOfStock
+                ? 'bg-amber-500/15 border-amber-500/45'
+                : 'ds-panel-elevated hover:border-amber-500/35'
             }`}
           >
-            <div className="flex justify-between items-center">
-              <span className="text-[11px] text-slate-400 block font-medium">暫時缺貨 (待補貨)</span>
-              {hideOutOfStock && <span className="text-[9px] font-bold bg-amber-500 text-black px-1.5 rounded">已隱藏</span>}
+            <div className="flex justify-between items-center gap-1">
+              <span className="text-xs text-[var(--text-muted)] font-medium truncate">暫時缺貨 (待補)</span>
+              {hideOutOfStock && <span className="text-[10px] font-bold bg-amber-500 text-slate-950 px-1.5 rounded">已隱藏</span>}
             </div>
-            <span className="text-lg font-black font-mono text-amber-300">
-              {stats.outOfStockStatusCount} <span className="text-xs font-normal text-slate-400">款</span>
+            <span className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-300">
+              {stats.outOfStockStatusCount} <span className="text-xs font-normal text-[var(--text-muted)]">款</span>
             </span>
-          </div>
+          </button>
         </div>
 
-        {/* Filter Controls Row */}
+        {/* Filter Controls */}
         <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between pt-1">
-          {/* Vendor Quick Dropdown & Category */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Vendor Filter (Searchable & Typeable) */}
             <SearchableFilterSelect
               options={vendorOptions.map(v => ({
                 value: v.id,
@@ -447,13 +447,12 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
               allLabel={`全部供應商 (${products.length})`}
               placeholder="輸入或選擇供應商..."
               prefixLabel="供應商:"
-              icon={<Building2 className="w-3.5 h-3.5 text-sky-400" />}
+              icon={<Building2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />}
               accentColor="sky"
-              className="bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 min-w-0 w-full sm:w-[240px]"
-              inputClassName="text-xs font-bold text-sky-300"
+              className="w-full sm:w-[240px]"
+              inputClassName="font-semibold"
             />
 
-            {/* Category Filter (Searchable & Typeable) */}
             {categoryOptions.length > 0 && (
               <SearchableFilterSelect
                 options={categoryOptions.map(c => ({ value: c, label: c }))}
@@ -463,54 +462,55 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
                 allLabel="全部分類"
                 placeholder="輸入或選擇分類..."
                 prefixLabel="分類:"
-                icon={<Layers className="w-3.5 h-3.5 text-indigo-400" />}
+                icon={<Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
                 accentColor="indigo"
-                className="bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 min-w-0 w-full sm:w-[190px]"
-                inputClassName="text-xs font-bold text-indigo-300"
+                className="w-full sm:w-[190px]"
+                inputClassName="font-semibold"
               />
             )}
 
-            {/* Toggle Toggles */}
             <button
+              type="button"
               onClick={() => setOnlyLowStock(!onlyLowStock)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+              className={`ds-btn ${
                 onlyLowStock
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                  : 'bg-black/40 border-white/10 text-slate-400 hover:text-slate-200'
+                  ? 'bg-amber-500/15 border border-amber-500/45 text-amber-700 dark:text-amber-300'
+                  : 'ds-btn-secondary'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>僅看需補貨</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setHideOutOfStock(!hideOutOfStock)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+              className={`ds-btn ${
                 hideOutOfStock
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                  : 'bg-black/40 border-white/10 text-slate-400 hover:text-slate-200'
+                  ? 'bg-amber-500/15 border border-amber-500/45 text-amber-700 dark:text-amber-300'
+                  : 'ds-btn-secondary'
               }`}
             >
-              <PauseCircle className="w-3.5 h-3.5 text-amber-400" />
+              <PauseCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>隱藏缺貨</span>
             </button>
           </div>
 
-          {/* Search and Sort */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <div className="relative flex-1 min-w-[180px] md:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 md:w-3.5 md:h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 placeholder="搜尋商品、規格、品牌、條碼..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 text-xs bg-black/40 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500/50"
+                className="ds-input !pl-9 !pr-8"
               />
               {searchTerm && (
                 <button
+                  type="button"
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -520,26 +520,27 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="w-full sm:w-auto max-w-full bg-black/40 border border-white/10 rounded-xl text-xs font-medium text-slate-300 px-2.5 py-1.5 outline-none cursor-pointer shrink-0"
+              className="ds-input w-full sm:w-auto cursor-pointer shrink-0"
             >
-              <option value="stock_asc" className="bg-slate-900 text-white">庫存：少 ➔ 多 (優先叫貨)</option>
-              <option value="stock_desc" className="bg-slate-900 text-white">庫存：多 ➔ 少</option>
-              <option value="replenish_desc" className="bg-slate-900 text-white">建議補貨量：高 ➔ 低</option>
-              <option value="cost_desc" className="bg-slate-900 text-white">進價成本：高 ➔ 低</option>
-              <option value="name" className="bg-slate-900 text-white">商品名稱排序</option>
+              <option value="stock_asc">庫存：少 ➔ 多 (優先叫貨)</option>
+              <option value="stock_desc">庫存：多 ➔ 少</option>
+              <option value="replenish_desc">建議補貨量：高 ➔ 低</option>
+              <option value="cost_desc">進價成本：高 ➔ 低</option>
+              <option value="name">商品名稱排序</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* Main Table / Mobile Cards Content */}
-      <div className="flex-1 overflow-auto p-3 sm:p-4 pb-24 md:pb-6">
+      {/* Main Content */}
+      <div className="space-y-3 pb-24 md:pb-6">
         {filteredItems.length === 0 ? (
-          <div className="text-center py-20 bg-black/20 rounded-2xl border border-white/5 space-y-3">
-            <Package className="w-12 h-12 text-slate-600 mx-auto" />
-            <p className="text-sm font-bold text-slate-400">沒有找到符合條件的商品</p>
+          <div className="ds-panel text-center py-20 rounded-2xl space-y-3">
+            <Package className="w-12 h-12 text-[var(--text-muted)] mx-auto" />
+            <p className="text-sm font-bold text-[var(--text-secondary)]">沒有找到符合條件的商品</p>
             {(selectedVendor !== 'ALL' || selectedCategory !== 'ALL' || onlyLowStock || hideOutOfStock || searchTerm) && (
               <button
+                type="button"
                 onClick={() => {
                   setSelectedVendor('ALL');
                   setSelectedCategory('ALL');
@@ -547,7 +548,7 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
                   setHideOutOfStock(false);
                   setSearchTerm('');
                 }}
-                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-xs text-sky-300 font-bold rounded-xl cursor-pointer"
+                className="ds-btn ds-btn-secondary text-sky-700 dark:text-sky-300"
               >
                 重設所有篩選條件
               </button>
@@ -557,145 +558,140 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
           <>
             {/* Mobile Card View */}
             <div className="md:hidden space-y-3">
-              {filteredItems.map((item, idx) => {
+              {paginatedItems.map((item, idx) => {
+                const globalIndex = (safePage - 1) * pageSize + idx + 1;
                 const isOutOfStock = item.is_out_of_stock;
                 const isOut = item.is_out;
                 const isLow = item.is_low;
 
-                let stockBadgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+                let stockBadgeColor = 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
                 let stockText = `${item.current_stock} ${item.unit}`;
 
                 if (isOutOfStock) {
-                  stockBadgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+                  stockBadgeColor = 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30';
                 } else if (isOut) {
-                  stockBadgeColor = 'bg-red-500/20 text-red-300 border-red-500/40 font-black animate-pulse';
-                  stockText = `⚠️ 缺貨 (0 ${item.unit})`;
+                  stockBadgeColor = 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40 font-bold';
+                  stockText = `缺貨 (0 ${item.unit})`;
                 } else if (isLow) {
-                  stockBadgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold';
-                  stockText = `⚡ 偏低 (${item.current_stock} ${item.unit})`;
+                  stockBadgeColor = 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold';
+                  stockText = `偏低 (${item.current_stock} ${item.unit})`;
                 }
 
                 return (
                   <div
                     key={`mobile-${item.product_id}`}
-                    className={`bg-slate-900/90 border rounded-2xl p-3.5 space-y-3 shadow-lg ${
+                    className={`ds-panel rounded-2xl p-3.5 space-y-3 ${
                       isOutOfStock
-                        ? 'opacity-75 border-amber-500/30 bg-amber-950/15'
+                        ? 'opacity-80 border-amber-500/35'
                         : isOut
-                        ? 'border-red-500/40 bg-red-950/15'
+                        ? 'border-rose-500/40'
                         : isLow
-                        ? 'border-amber-500/40 bg-amber-950/10'
-                        : 'border-white/10'
+                        ? 'border-amber-500/35'
+                        : ''
                     }`}
                   >
-                    {/* Header Row */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-mono font-bold text-slate-500">#{idx + 1}</span>
-                          <span className="font-bold text-white text-sm break-words leading-snug">{item.name}</span>
+                          <span className="text-xs font-mono font-bold text-[var(--text-muted)]">#{globalIndex}</span>
+                          <span className="font-bold text-[var(--text-primary)] text-sm break-words leading-snug">{item.name}</span>
                           {item.brand && (
-                            <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-white/10 font-medium">
+                            <span className="text-[11px] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] px-1.5 py-0.5 rounded border border-[var(--border-hairline)] font-medium">
                               {item.brand}
                             </span>
                           )}
                           {item.is_paused && (
                             item.is_discontinued ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">
-                                🔴 停產
+                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold">
+                                停產
                               </span>
                             ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold inline-flex items-center gap-1">
-                                <Calendar className="w-2.5 h-2.5 text-amber-400" />
-                                <span>🟡 暫時缺貨 {item.expected_restock_date ? `(預計: ${item.expected_restock_date})` : ''}</span>
+                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold inline-flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                <span>暫時缺貨 {item.expected_restock_date ? `(預計 ${item.expected_restock_date})` : ''}</span>
                               </span>
                             )
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 font-mono">
-                          <span className="bg-white/5 px-1.5 py-0.5 rounded border border-white/5">ID: {item.product_id}</span>
-                          {item.barcode && <span>條碼: {item.barcode}</span>}
-                          {item.category && <span className="text-indigo-400">[{item.category}]</span>}
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono">
+                          <span>ID: {item.product_id}</span>
+                          {item.barcode && <span>· 條碼: {item.barcode}</span>}
+                          {item.category && <span className="text-indigo-700 dark:text-indigo-300">· {item.category}</span>}
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] text-slate-300">
-                          <Building2 className="w-3 h-3 text-slate-500 shrink-0" />
+                        <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                          <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                           <span className="truncate">{item.vendor_name}</span>
                         </div>
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs border font-mono shrink-0 transition-all active:scale-95 cursor-pointer ${stockBadgeColor} ${operator !== 'admin' || item.is_paused ? 'opacity-60' : ''}`}
-                        title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '點擊直接快速調整庫存'}
+                        className={`inline-flex items-center gap-1 px-2.5 min-h-[38px] rounded-xl text-xs border font-mono tabular-nums shrink-0 cursor-pointer ${stockBadgeColor} ${operator !== 'admin' || item.is_paused ? 'opacity-60' : ''}`}
                       >
-                        <span className="font-black">{stockText}</span>
+                        <span className="font-bold">{stockText}</span>
                         <Pencil className="w-3 h-3 opacity-60" />
                       </button>
                     </div>
 
-                    {/* Specs */}
                     <div>
-                      <ProductSpecStockBadges product={item.product} size="xs" />
+                      <ProductSpecStockBadges product={item.product} stockEntries={item.stock_entries} size="xs" />
                     </div>
 
-                    {/* Metrics Grid */}
-                    <div className="grid grid-cols-3 gap-2 bg-black/30 rounded-xl p-2.5 border border-white/5 text-xs">
+                    <div className="grid grid-cols-3 gap-2 ds-panel-elevated rounded-xl p-2.5 text-xs">
                       <div className="min-w-0">
-                        <span className="block text-[10px] text-slate-400">安全水位</span>
-                        <span className="font-mono font-bold text-slate-200 tabular-nums">{item.min_stock} {item.unit}</span>
+                        <span className="block text-[11px] text-[var(--text-muted)]">安全水位</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">{item.min_stock} {item.unit}</span>
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-[10px] text-slate-400">進價成本</span>
-                        <span className="font-mono font-bold text-slate-200 tabular-nums">${item.cost_price.toLocaleString()}</span>
+                        <span className="block text-[11px] text-[var(--text-muted)]">進價成本</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">${item.cost_price.toLocaleString()}</span>
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-[10px] text-slate-400">建議叫貨量</span>
+                        <span className="block text-[11px] text-[var(--text-muted)]">建議叫貨量</span>
                         {item.is_paused ? (
-                          <span className={`text-[10px] font-bold ${item.is_discontinued ? 'text-rose-300' : 'text-amber-300'}`}>
+                          <span className={`text-[11px] font-bold ${item.is_discontinued ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}`}>
                             {item.is_discontinued ? '停產禁採' : '缺貨禁採'}
                           </span>
                         ) : item.suggested_order_qty > 0 ? (
-                          <span className="font-mono font-black text-sky-300 tabular-nums">+ {item.suggested_order_qty} {item.unit}</span>
+                          <span className="font-mono font-bold text-sky-700 dark:text-sky-300 tabular-nums">+ {item.suggested_order_qty} {item.unit}</span>
                         ) : (
-                          <span className="text-[11px] text-slate-500">庫存充足</span>
+                          <span className="text-xs text-[var(--text-muted)]">庫存充足</span>
                         )}
                       </div>
                     </div>
 
-                    {/* On-Order + Status & Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => toggleOutOfStock(item.product_id)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                          className={`inline-flex items-center gap-1 px-2.5 min-h-[38px] rounded-xl text-xs font-bold border cursor-pointer ${
                             item.is_discontinued
-                              ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/35'
                               : item.is_paused
-                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
+                                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                           }`}
                         >
                           {item.is_discontinued ? (
-                            <>
-                              <span className="text-xs">🔴</span>
-                              <span>已停產</span>
-                            </>
+                            <span>已停產</span>
                           ) : item.is_paused ? (
                             <>
-                              <PauseCircle className="w-3.5 h-3.5 text-amber-400" />
+                              <PauseCircle className="w-3.5 h-3.5" />
                               <span>暫時缺貨</span>
                             </>
                           ) : (
                             <>
-                              <PlayCircle className="w-3.5 h-3.5 text-emerald-400" />
+                              <PlayCircle className="w-3.5 h-3.5" />
                               <span>正常供應</span>
                             </>
                           )}
                         </button>
 
                         {item.on_order_qty > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full font-mono text-[11px] font-bold">
-                            <Truck className="w-3 h-3 text-amber-400 shrink-0" />
+                          <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/35 rounded-lg font-mono tabular-nums text-xs font-bold">
+                            <Truck className="w-3 h-3 shrink-0" />
                             <span>在途 {item.on_order_qty} {item.unit}</span>
                           </span>
                         )}
@@ -703,19 +699,19 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
+                          type="button"
                           onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
-                          className={`px-2.5 py-1 bg-white/5 hover:bg-white/15 text-sky-300 border border-white/10 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${operator !== 'admin' || item.is_paused ? 'opacity-45' : ''}`}
-                          title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '快速盤點庫存'}
+                          className={`ds-btn ds-btn-secondary text-sky-700 dark:text-sky-300 ${operator !== 'admin' || item.is_paused ? 'opacity-45' : ''}`}
                         >
-                          <Sliders className="w-3 h-3" />
+                          <Sliders className="w-3.5 h-3.5" />
                           <span>盤點</span>
                         </button>
                         <Link
                           to={`/add-product?editId=${encodeURIComponent(item.product_id)}`}
-                          className="p-1.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition-colors"
+                          className="ds-icon-btn ds-btn-secondary"
                           title="編輯商品完整資料"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </Link>
                       </div>
                     </div>
@@ -725,249 +721,271 @@ export default function ProductCompactView({ onOpenAdjustModal }: ProductCompact
             </div>
 
             {/* Desktop Table View */}
-            <div className="hidden md:block bg-slate-900/90 border border-white/10 rounded-2xl overflow-x-auto shadow-2xl custom-scrollbar">
+            <div className="hidden md:block ds-panel rounded-2xl overflow-x-auto custom-scrollbar">
               <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-bold">
-                  <th className="p-3 text-center w-12">#</th>
-                  <th className="p-3 min-w-[200px]">商品名稱 / 品牌</th>
-                  <th className="p-3 min-w-[120px]">規格 / 型號</th>
-                  <th className="p-3 min-w-[110px]">供應商</th>
-                  <th className="p-3 text-right min-w-[120px]">現有總庫存</th>
-                  <th className="p-3 text-right min-w-[90px]">安全水位</th>
-                  <th className="p-3 text-right min-w-[100px]">進價成本</th>
-                  <th className="p-3 text-center min-w-[120px]">建議叫貨量</th>
-                  <th className="p-3 text-center min-w-[120px]">
-                    <div className="flex items-center justify-center gap-1">
-                      <Truck className="w-3.5 h-3.5 text-amber-400" />
-                      <span>在途採購量</span>
-                    </div>
-                  </th>
-                  <th className="p-3 text-center min-w-[120px]">狀態標記</th>
-                  <th className="p-3 text-center min-w-[110px]">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {filteredItems.map((item, idx) => {
-                  const isOutOfStock = item.is_out_of_stock;
-                  const isOut = item.is_out;
-                  const isLow = item.is_low;
+                <thead>
+                  <tr className="bg-[var(--bg-surface-elevated)] border-b border-[var(--border-hairline)] text-[var(--text-secondary)] font-bold">
+                    <th className="p-3 text-center w-12">#</th>
+                    <th className="p-3 min-w-[200px]">商品名稱 / 品牌</th>
+                    <th className="p-3 min-w-[120px]">規格 / 型號</th>
+                    <th className="p-3 min-w-[110px]">供應商</th>
+                    <th className="p-3 text-right min-w-[120px]">現有總庫存</th>
+                    <th className="p-3 text-right min-w-[90px]">安全水位</th>
+                    <th className="p-3 text-right min-w-[100px]">進價成本</th>
+                    <th className="p-3 text-center min-w-[120px]">建議叫貨量</th>
+                    <th className="p-3 text-center min-w-[120px]">在途採購量</th>
+                    <th className="p-3 text-center min-w-[120px]">狀態標記</th>
+                    <th className="p-3 text-center min-w-[110px]">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)]">
+                  {paginatedItems.map((item, idx) => {
+                    const globalIndex = (safePage - 1) * pageSize + idx + 1;
+                    const isOutOfStock = item.is_out_of_stock;
+                    const isOut = item.is_out;
+                    const isLow = item.is_low;
 
-                  let stockBadgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-                  let stockText = `${item.current_stock} ${item.unit}`;
+                    let stockBadgeColor = 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+                    let stockText = `${item.current_stock} ${item.unit}`;
 
-                  if (isOutOfStock) {
-                    stockBadgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-                  } else if (isOut) {
-                    stockBadgeColor = 'bg-red-500/20 text-red-300 border-red-500/40 font-black animate-pulse';
-                    stockText = `⚠️ 缺貨 (0 ${item.unit})`;
-                  } else if (isLow) {
-                    stockBadgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold';
-                    stockText = `⚡ 偏低 (${item.current_stock} ${item.unit})`;
-                  }
+                    if (isOutOfStock) {
+                      stockBadgeColor = 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30';
+                    } else if (isOut) {
+                      stockBadgeColor = 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 font-bold';
+                      stockText = `缺貨 (0 ${item.unit})`;
+                    } else if (isLow) {
+                      stockBadgeColor = 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 font-bold';
+                      stockText = `偏低 (${item.current_stock} ${item.unit})`;
+                    }
 
-                  return (
-                    <tr 
-                      key={item.product_id}
-                      className={`hover:bg-white/[0.04] transition-colors ${
-                        isOutOfStock ? 'opacity-65 bg-amber-950/10' :
-                        isOut ? 'bg-red-950/15' :
-                        isLow ? 'bg-amber-950/10' : ''
-                      }`}
-                    >
-                      {/* Row Index */}
-                      <td className="p-3 text-center font-mono text-slate-500 font-bold">
-                        {idx + 1}
-                      </td>
+                    return (
+                      <tr
+                        key={item.product_id}
+                        className={`hover:bg-[var(--bg-surface-hover)] transition-colors ${
+                          isOutOfStock ? 'opacity-70' :
+                          isOut ? 'bg-rose-500/[0.04]' :
+                          isLow ? 'bg-amber-500/[0.03]' : ''
+                        }`}
+                      >
+                        <td className="p-3 text-center font-mono tabular-nums text-[var(--text-muted)] font-semibold">
+                          {globalIndex}
+                        </td>
 
-                      {/* Product Name & Brand */}
-                      <td className="p-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-white text-sm hover:text-sky-300 transition-colors">
-                              {item.name}
-                            </span>
-                            {item.brand && (
-                              <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded border border-white/10 shrink-0 font-medium">
-                                {item.brand}
+                        <td className="p-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold text-[var(--text-primary)] text-sm">
+                                {item.name}
                               </span>
-                            )}
-                            {item.is_paused && (
-                              item.is_discontinued ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold shrink-0">
-                                  🔴 停產
+                              {item.brand && (
+                                <span className="text-[11px] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] px-1.5 py-0.5 rounded border border-[var(--border-hairline)] font-medium">
+                                  {item.brand}
                                 </span>
-                              ) : (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold shrink-0 flex items-center gap-1">
-                                  <Calendar className="w-2.5 h-2.5 text-amber-400" />
-                                  <span>🟡 暫時缺貨 {item.expected_restock_date ? `(預計: ${item.expected_restock_date})` : ''}</span>
+                              )}
+                              {item.is_paused && (
+                                item.is_discontinued ? (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold shrink-0">
+                                    停產
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold shrink-0 inline-flex items-center gap-1">
+                                    <Calendar className="w-2.5 h-2.5" />
+                                    <span>暫時缺貨 {item.expected_restock_date ? `(預計 ${item.expected_restock_date})` : ''}</span>
+                                  </span>
+                                )
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)] font-mono">
+                              <span>ID: {item.product_id}</span>
+                              {item.barcode && <span>· 條碼: {item.barcode}</span>}
+                              {item.category && (
+                                <span className="text-indigo-700 dark:text-indigo-300">
+                                  · {item.category}
                                 </span>
-                              )
-                            )}
+                              )}
+                            </div>
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 font-mono">
-                            <span className="bg-white/5 px-1.5 py-0.2 rounded border border-white/5">
-                              ID: {item.product_id}
+                        </td>
+
+                        <td className="p-3">
+                          <ProductSpecStockBadges product={item.product} stockEntries={item.stock_entries} size="xs" />
+                        </td>
+
+                        <td className="p-3">
+                          <span className="text-[var(--text-secondary)] font-medium flex items-center gap-1">
+                            <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                            <span className="truncate max-w-[180px]" title={item.vendor_name}>
+                              {item.vendor_name}
                             </span>
-                            {item.barcode && (
-                              <span className="text-slate-400">
-                                條碼: {item.barcode}
-                              </span>
-                            )}
-                            {item.category && (
-                              <span className="text-indigo-400">
-                                [{item.category}]
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Specification & Individual Quantities */}
-                      <td className="p-3">
-                        <ProductSpecStockBadges product={item.product} size="xs" />
-                      </td>
-
-                      {/* Vendor */}
-                      <td className="p-3">
-                        <span className="text-slate-300 font-medium flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                          <span className="truncate max-w-[180px]" title={item.vendor_name}>
-                            {item.vendor_name}
                           </span>
-                        </span>
-                      </td>
+                        </td>
 
-                      {/* Current Stock */}
-                      <td className="p-3 text-right font-mono">
-                        <button
-                          onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs border font-mono transition-all hover:scale-105 active:scale-95 cursor-pointer ${stockBadgeColor} ${operator !== 'admin' || item.is_paused ? 'opacity-60' : ''}`}
-                          title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '點擊直接快速調整庫存'}
-                        >
-                          <span className="text-sm font-black">{stockText}</span>
-                          <Pencil className="w-3 h-3 opacity-60 ml-0.5" />
-                        </button>
-                      </td>
-
-                      {/* Min Stock */}
-                      <td className="p-3 text-right font-mono text-slate-400">
-                        {item.min_stock} {item.unit}
-                      </td>
-
-                      {/* Cost Price */}
-                      <td className="p-3 text-right font-mono font-bold text-slate-200">
-                        ${item.cost_price.toLocaleString()}
-                      </td>
-
-                      {/* Suggested Order Qty */}
-                      <td className="p-3 text-center">
-                        {item.is_paused ? (
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full inline-block ${
-                            item.is_discontinued 
-                              ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' 
-                              : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                          }`}>
-                            {item.is_discontinued ? '🔴 停產 (禁止採購)' : '🟡 缺貨 (禁止採購)'}
-                          </span>
-                        ) : item.suggested_order_qty > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 text-sky-300 border border-sky-500/40 rounded-full font-mono text-xs font-black animate-pulse">
-                            + {item.suggested_order_qty} {item.unit}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-slate-500 font-mono">
-                            庫存充足
-                          </span>
-                        )}
-                      </td>
-
-                      {/* On-Order Quantity (Purchase Orders in progress) */}
-                      <td className="p-3 text-center">
-                        {item.on_order_qty > 0 ? (
-                          <div className="inline-flex flex-col items-center gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full font-mono text-xs font-bold shadow-sm">
-                              <Truck className="w-3 h-3 text-amber-400 shrink-0" />
-                              <span>{item.on_order_qty} {item.unit}</span>
-                            </span>
-                            {item.active_pos_count > 0 && (
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                ({item.active_pos_count} 筆採購單)
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-600 font-mono">
-                            0
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Out of Stock / Active Toggle */}
-                      <td className="p-3 text-center">
-                        <div className="flex flex-col items-center gap-1">
+                        <td className="p-3 text-right font-mono tabular-nums">
                           <button
-                            onClick={() => toggleOutOfStock(item.product_id)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer ${
-                              item.is_discontinued
-                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30'
-                                : item.is_paused 
-                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30' 
-                                  : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
-                            }`}
-                            title={item.is_paused ? '點擊恢復正常供應' : '點擊標記為暫時缺貨'}
+                            type="button"
+                            onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border font-mono transition-colors cursor-pointer ${stockBadgeColor} ${operator !== 'admin' || item.is_paused ? 'opacity-60' : ''}`}
+                            title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '點擊直接快速調整庫存'}
                           >
-                            {item.is_discontinued ? (
-                              <>
-                                <span className="text-xs">🔴</span>
-                                <span>已停產</span>
-                              </>
-                            ) : item.is_paused ? (
-                              <>
-                                <PauseCircle className="w-3.5 h-3.5 text-amber-400" />
-                                <span>暫時缺貨</span>
-                              </>
-                            ) : (
-                              <>
-                                <PlayCircle className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>正常供應</span>
-                              </>
-                            )}
+                            <span className="font-bold">{stockText}</span>
+                            <Pencil className="w-3 h-3 opacity-60 ml-0.5" />
                           </button>
-                          {item.is_paused && item.expected_restock_date && (
-                            <span className="text-[10px] text-amber-300/90 font-mono flex items-center gap-0.5">
-                              <Calendar className="w-2.5 h-2.5 text-amber-400" />
-                              <span>{item.expected_restock_date}</span>
+                        </td>
+
+                        <td className="p-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                          {item.min_stock} {item.unit}
+                        </td>
+
+                        <td className="p-3 text-right font-mono tabular-nums font-bold text-[var(--text-primary)]">
+                          ${item.cost_price.toLocaleString()}
+                        </td>
+
+                        <td className="p-3 text-center">
+                          {item.is_paused ? (
+                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md inline-block ${
+                              item.is_discontinued
+                                ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30'
+                                : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                            }`}>
+                              {item.is_discontinued ? '停產禁採' : '缺貨禁採'}
+                            </span>
+                          ) : item.suggested_order_qty > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 rounded-md font-mono tabular-nums text-xs font-bold">
+                              + {item.suggested_order_qty} {item.unit}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                              庫存充足
                             </span>
                           )}
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Actions */}
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
-                            className={`px-2 py-1 bg-white/5 hover:bg-white/15 text-sky-300 border border-white/10 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${operator !== 'admin' || item.is_paused ? 'opacity-45' : ''}`}
-                            title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '快速盤點庫存'}
-                          >
-                            <Sliders className="w-3 h-3" />
-                            <span>盤點</span>
-                          </button>
+                        <td className="p-3 text-center">
+                          {item.on_order_qty > 0 ? (
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-md font-mono tabular-nums text-xs font-bold">
+                                <Truck className="w-3 h-3 shrink-0" />
+                                <span>{item.on_order_qty} {item.unit}</span>
+                              </span>
+                              {item.active_pos_count > 0 && (
+                                <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                                  ({item.active_pos_count} 筆採購單)
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[var(--text-muted)] font-mono">0</span>
+                          )}
+                        </td>
 
-                          <Link
-                            to={`/add-product?editId=${encodeURIComponent(item.product_id)}`}
-                            className="p-1 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg border border-white/5 transition-colors"
-                            title="編輯商品完整資料"
-                          >
-                            <Pencil className="w-3 h-3" />
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="p-3 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleOutOfStock(item.product_id)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer whitespace-nowrap ${
+                                item.is_discontinued
+                                  ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/35'
+                                  : item.is_paused
+                                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                              }`}
+                              title={item.is_paused ? '點擊恢復正常供應' : '點擊標記為暫時缺貨'}
+                            >
+                              {item.is_discontinued ? (
+                                <span>已停產</span>
+                              ) : item.is_paused ? (
+                                <>
+                                  <PauseCircle className="w-3.5 h-3.5" />
+                                  <span>暫時缺貨</span>
+                                </>
+                              ) : (
+                                <>
+                                  <PlayCircle className="w-3.5 h-3.5" />
+                                  <span>正常供應</span>
+                                </>
+                              )}
+                            </button>
+                            {item.is_paused && item.expected_restock_date && (
+                              <span className="text-[10px] text-amber-700 dark:text-amber-300 font-mono flex items-center gap-0.5">
+                                <Calendar className="w-2.5 h-2.5" />
+                                <span>{item.expected_restock_date}</span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onOpenAdjustModal({ product: item.product, stockEntries: item.stock_entries })}
+                              className={`ds-btn ds-btn-secondary !h-8 !min-h-[32px] !px-2.5 text-sky-700 dark:text-sky-300 ${operator !== 'admin' || item.is_paused ? 'opacity-45' : ''}`}
+                              title={operator !== 'admin' ? '僅管理員（admin）可調整庫存' : item.is_paused ? '商品暫停供應中' : '快速盤點庫存'}
+                            >
+                              <Sliders className="w-3 h-3" />
+                              <span>盤點</span>
+                            </button>
+
+                            <Link
+                              to={`/add-product?editId=${encodeURIComponent(item.product_id)}`}
+                              className="ds-icon-btn ds-btn-secondary !h-8 !w-8 !min-h-[32px] !min-w-[32px]"
+                              title="編輯商品完整資料"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Bar */}
+            <div className="ds-panel rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+                <span className="font-mono tabular-nums">
+                  顯示第 {((safePage - 1) * pageSize + 1).toLocaleString()}–{Math.min(safePage * pageSize, filteredItems.length).toLocaleString()} 筆 / 共 {filteredItems.length.toLocaleString()} 筆
+                </span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="ds-input !w-auto !h-8 md:!h-7 !py-0 !px-2 !text-xs cursor-pointer"
+                  aria-label="每頁顯示筆數"
+                >
+                  <option value={30}>30 筆 / 頁</option>
+                  <option value={50}>50 筆 / 頁</option>
+                  <option value={100}>100 筆 / 頁</option>
+                </select>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    className="ds-btn ds-btn-secondary !h-9 md:!h-7 !min-h-[36px] md:!min-h-[28px] !px-2.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>上一頁</span>
+                  </button>
+                  <span className="px-2 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                    {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    className="ds-btn ds-btn-secondary !h-9 md:!h-7 !min-h-[36px] md:!min-h-[28px] !px-2.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <span>下一頁</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}

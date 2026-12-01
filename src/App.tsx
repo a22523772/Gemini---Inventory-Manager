@@ -38,7 +38,11 @@ export default function App() {
   return (
     <>
       {toastMessage && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-[#0f172a] border border-[var(--color-accent-blue)] text-white px-6 py-3 rounded-full shadow-2xl animate-in slide-in-from-top-4 fade-in font-bold flex items-center whitespace-nowrap">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-[calc(100vw-2rem)] ds-panel px-4 py-2.5 md:px-5 md:py-2 rounded-xl border border-sky-500/35 text-sm md:text-xs font-semibold text-[var(--text-primary)] shadow-xl flex items-center gap-2 truncate"
+        >
           {toastMessage}
         </div>
       )}

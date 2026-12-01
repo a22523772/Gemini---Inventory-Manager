@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, ChangeEvent } from 'react';
 import { useStore, validateFullBackupPayload, countBackupPhotos, FullSiteBackup, validateGasApiUrl, normalizeGasApiUrl } from '../store/useStore';
-import { Save, Check, RefreshCw, FileCode2, AlertTriangle, X, Key, Eye, EyeOff, Trash2, ListFilter, AlertCircle, Copy, CheckCheck, Download, Upload, Database, ShieldCheck, Image as ImageIcon, Wifi } from 'lucide-react';
+import { Save, Check, RefreshCw, FileCode2, AlertTriangle, X, Key, Eye, EyeOff, Trash2, ListFilter, AlertCircle, Copy, CheckCheck, Download, Upload, Database, ShieldCheck, Image as ImageIcon, Wifi, Sun, Moon } from 'lucide-react';
 import { getGeminiAPIKey, setGeminiAPIKey as saveGeminiKey, clearGeminiAPIKey } from '../lib/geminiClient';
+import { useTheme } from '../lib/useTheme';
 
 export default function SetupGuide() {
+  const { theme, setTheme } = useTheme();
   const {
     gasApiUrl,
     setGasApiUrl,
@@ -238,93 +240,155 @@ export default function SetupGuide() {
   };
 
   return (
-    <div className="h-full flex flex-col pb-24 md:pb-12">
-      <div className="glass-panel border-x-0 border-t-0 px-4 pt-6 pb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)] mb-4">設定與同步</h1>
-        <div className="flex space-x-4 border-b border-white/10">
-          <button 
-            className={`pb-2 text-sm font-bold transition-colors ${tab === 'settings' ? 'text-[var(--color-accent-blue)] border-b-2 border-[var(--color-accent-blue)]' : 'text-[var(--color-text-dim)] hover:text-white'}`}
-            onClick={() => setTab('settings')}
-          >
-            系統設定
-          </button>
-          <button 
-            className={`pb-2 text-sm font-bold transition-colors flex items-center gap-2 ${tab === 'docs' ? 'text-[var(--color-accent-blue)] border-b-2 border-[var(--color-accent-blue)]' : 'text-[var(--color-text-dim)] hover:text-white'}`}
-            onClick={() => setTab('docs')}
-          >
-            <span>後端代碼與文件</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-              v2.6 更新
-            </span>
-          </button>
+    <div className="space-y-5">
+      {/* Header & Tabs */}
+      <div className="ds-panel rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">設定與同步</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">系統介面主題、操作權限、Google 試算表同步與備份還原</p>
+          </div>
+
+          <div className="inline-flex items-center p-1 rounded-xl bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setTab('settings')}
+              className={`px-3.5 py-2 md:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                tab === 'settings'
+                  ? 'bg-[var(--bg-surface)] text-sky-700 dark:text-sky-300 shadow-sm border border-[var(--border-hairline)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              系統設定
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('docs')}
+              className={`px-3.5 py-2 md:py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                tab === 'docs'
+                  ? 'bg-[var(--bg-surface)] text-sky-700 dark:text-sky-300 shadow-sm border border-[var(--border-hairline)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>後端代碼與文件</span>
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                v2.6 更新
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+      <div className="space-y-5">
         {tab === 'settings' && (
           <>
             {/* Apps Script Update Notice Banner */}
-            <div className="glass-panel p-4 rounded-2xl border-amber-500/40 bg-gradient-to-r from-amber-500/15 to-amber-600/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-amber-500/5">
+            <div className="ds-panel p-4 rounded-2xl border-amber-500/35 bg-amber-500/8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="p-2.5 bg-amber-500/20 border border-amber-500/40 rounded-xl text-amber-300 shrink-0 mt-0.5">
+                <div className="p-2.5 bg-amber-500/15 border border-amber-500/30 rounded-xl text-amber-700 dark:text-amber-300 shrink-0 mt-0.5">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-amber-200">Google Apps Script 腳本版本已更新 (v2.6)</h3>
-                    <span className="px-2 py-0.5 text-[10px] font-black bg-amber-400 text-slate-950 rounded">資料防遺失防護</span>
+                    <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200">Google Apps Script 腳本版本已更新 (v2.6)</h3>
+                    <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-md">資料防遺失防護</span>
                   </div>
-                  <p className="text-xs text-amber-200/80 mt-1 leading-relaxed">
-                    本次升級包含採購單與覆寫寫入的<strong>記憶體先備快照＋失敗自動回滾保護</strong>、儲存格 45,000 字元安全防呆、日期格式正規化，以及新增 <code className="bg-black/30 px-1 py-0.5 rounded font-mono text-amber-200">overwriteProducts</code> / <code className="bg-black/30 px-1 py-0.5 rounded font-mono text-amber-200">overwriteVendors</code> 雲端修復接口。強烈建議先更新部署腳本！
+                  <p className="text-xs text-amber-800/90 dark:text-amber-200/85 mt-1 leading-relaxed">
+                    本次升級包含採購單與覆寫寫入的<strong>記憶體先備快照＋失敗自動回滾保護</strong>、儲存格 45,000 字元安全防呆、日期格式正規化，以及新增 <code className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1 py-0.5 rounded font-mono text-amber-900 dark:text-amber-200">overwriteProducts</code> / <code className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1 py-0.5 rounded font-mono text-amber-900 dark:text-amber-200">overwriteVendors</code> 雲端修復接口。強烈建議先更新部署腳本！
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setTab('docs')}
-                className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black shrink-0 transition-all shadow-md shadow-amber-400/20 active:scale-95 cursor-pointer flex items-center gap-1.5"
+                className="ds-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold shrink-0"
               >
                 <span>複製最新代碼</span>
                 <span>→</span>
               </button>
             </div>
-            <div className="glass-panel p-4 rounded-2xl">
-              <h2 className="text-base font-bold text-[var(--color-text-main)] mb-4">操作角色</h2>
-              <div className="flex gap-2">
-                 {(['staff', 'admin'] as const).map(role => (
-                   <button
-                     key={role}
-                     onClick={() => setOperator(role)}
-                     className={`px-4 py-2 rounded-xl text-sm font-bold capitalize flex-1 transition-colors ${operator === role ? 'bg-[var(--color-accent-blue)] text-[#0f172a] shadow-[0_0_15px_rgba(56,189,248,0.4)]' : 'glass-panel text-[var(--color-text-dim)] hover:text-white'}`}
-                   >
-                     {role}
-                   </button>
-                 ))}
+
+            {/* Theme & Operator Role Row */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Theme Switcher Card */}
+              <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-3">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">介面外觀主題</h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">支援深色俐落看板與淺色高對比模式即時切換，自動記憶於本機裝置。</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    className={`ds-btn w-full ${
+                      theme === 'dark'
+                        ? 'ds-btn-primary'
+                        : 'ds-btn-secondary'
+                    }`}
+                  >
+                    <Moon className="w-4 h-4" />
+                    <span>深色看板</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    className={`ds-btn w-full ${
+                      theme === 'light'
+                        ? 'ds-btn-primary'
+                        : 'ds-btn-secondary'
+                    }`}
+                  >
+                    <Sun className="w-4 h-4" />
+                    <span>淺色日間</span>
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-[var(--color-text-dim)] mt-3">管理員可調整庫存，一般員工僅能進出貨。</p>
+
+              {/* Operator Role Card */}
+              <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-3">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">操作角色</h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">管理員可調整庫存與執行編輯刪除，一般員工僅能進行進出貨操作。</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['staff', 'admin'] as const).map(role => (
+                    <button
+                      key={role}
+                      onClick={() => setOperator(role)}
+                      className={`ds-btn capitalize w-full ${
+                        operator === role ? 'ds-btn-primary' : 'ds-btn-secondary'
+                      }`}
+                    >
+                      {role === 'admin' ? 'Admin 管理員' : 'Staff 一般員工'}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl">
-              <h2 className="text-base font-bold text-[var(--color-text-main)] mb-4">功能開關與警示控制</h2>
+            {/* Feature Flags & Alerts */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-5">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">功能開關與警示控制</h2>
               
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-sm font-bold text-[var(--color-text-main)]">補貨警示功能</h3>
-                  <p className="text-xs text-[var(--color-text-dim)] mt-1">開啟後，庫存低於設定值時會顯示警示標章 (預設 5 個)。</p>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">補貨警示功能</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">開啟後，庫存低於設定值時會顯示警示標章 (預設 5 個)。</p>
                 </div>
                 <button
                   onClick={() => useStore.getState().setLowStockAlertEnabled(!useStore.getState().lowStockAlertEnabled)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${useStore.getState().lowStockAlertEnabled ? 'bg-[var(--color-accent-blue)]' : 'bg-gray-600'}`}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${useStore.getState().lowStockAlertEnabled ? 'bg-sky-500' : 'bg-slate-400 dark:bg-slate-600'}`}
+                  aria-label="切換補貨警示功能"
                 >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${useStore.getState().lowStockAlertEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${useStore.getState().lowStockAlertEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
                 </button>
               </div>
 
-              <div className="pt-4 border-t border-white/10">
+              <div className="pt-4 border-t border-[var(--border-hairline)]">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-bold text-[var(--color-text-main)]">即將到期提醒天數</h3>
-                  <span className="text-[var(--color-accent-blue)] font-bold text-lg">{useStore.getState().expiryThreshold} 天</span>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">即將到期提醒天數</h3>
+                  <span className="text-sky-700 dark:text-sky-400 font-mono font-bold text-lg tabular-nums">{useStore.getState().expiryThreshold} 天</span>
                 </div>
-                <p className="text-xs text-[var(--color-text-dim)] mb-3">設定商品在到期前幾天標記為「即將到期」。</p>
+                <p className="text-xs text-[var(--text-secondary)] mb-3">設定商品在到期前幾天標記為「即將到期」。</p>
                 <input 
                   type="range"
                   min="3"
@@ -332,9 +396,9 @@ export default function SetupGuide() {
                   step="1"
                   value={useStore.getState().expiryThreshold}
                   onChange={(e) => useStore.getState().setExpiryThreshold(parseInt(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[var(--color-accent-blue)]"
+                  className="w-full h-2 bg-[var(--border-hairline)] rounded-lg appearance-none cursor-pointer accent-sky-500"
                 />
-                <div className="flex justify-between text-[10px] text-[var(--color-text-dim)] mt-1 uppercase font-bold tracking-widest">
+                <div className="flex justify-between text-[11px] text-[var(--text-muted)] mt-1 font-mono font-bold">
                   <span>3 天</span>
                   <span>90 天</span>
                   <span>180 天</span>
@@ -342,8 +406,9 @@ export default function SetupGuide() {
               </div>
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl space-y-3">
-              <h2 className="text-base font-bold text-[var(--color-text-main)]">Google Apps Script 網址</h2>
+            {/* GAS URL & API Token */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-3.5">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Google Apps Script 網址</h2>
               <input
                 type="url"
                 value={url}
@@ -352,16 +417,16 @@ export default function SetupGuide() {
                   setConnectionTestResult(null);
                 }}
                 placeholder="https://script.google.com/macros/s/.../exec"
-                className="w-full rounded-xl border border-white/10 bg-white/5 py-3 px-3 text-sm text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-[var(--color-accent-blue)] focus:ring-1 focus:ring-[var(--color-accent-blue)] outline-none font-mono"
+                className="ds-input font-mono"
               />
 
               <div className="pt-1 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <div className="flex items-center justify-between flex-wrap gap-1">
+                  <label className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>API 存取保護金鑰 (選填，建議設定)</span>
                   </label>
-                  <span className="text-[11px] text-slate-400">與 GAS 腳本頂端 API_TOKEN 一致即可</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">與 GAS 腳本頂端 API_TOKEN 一致即可</span>
                 </div>
                 <div className="relative">
                   <input
@@ -372,24 +437,24 @@ export default function SetupGuide() {
                       setConnectionTestResult(null);
                     }}
                     placeholder="若 GAS 腳本未設定 API_TOKEN 可留空"
-                    className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-3 pr-10 text-xs text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none font-mono"
+                    className="ds-input !pr-10 font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiToken(!showApiToken)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 transition-colors cursor-pointer"
                     aria-label="切換顯示存取金鑰"
                   >
                     {showApiToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
                   提示：瀏覽器跨網域存取須將部署設為「所有人」，請妥善保密 <code className="font-mono">/exec</code> 網址；搭配 <code className="font-mono">API_TOKEN</code> 可防止他人猜到或取得網址後任意讀寫試算表。
                 </p>
               </div>
 
               {hasMultiAccountPath && (
-                <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+                <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
                   偵測到網址含有 Google 多帳號代碼（<code className="font-mono">/u/0/</code>），跨網域同步容易失敗；儲存時系統會自動為您修正為標準網址。
                 </div>
               )}
@@ -397,8 +462,8 @@ export default function SetupGuide() {
               {urlCheck && (!urlCheck.valid || urlCheck.warning) && (
                 <div className={`text-xs rounded-xl px-3 py-2 border ${
                   !urlCheck.valid
-                    ? 'text-rose-300 bg-rose-500/10 border-rose-500/30'
-                    : 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                    ? 'text-rose-800 dark:text-rose-300 bg-rose-500/10 border-rose-500/25'
+                    : 'text-amber-800 dark:text-amber-300 bg-amber-500/10 border-amber-500/25'
                 }`}>
                   {urlCheck.error || urlCheck.warning}
                 </div>
@@ -407,12 +472,12 @@ export default function SetupGuide() {
               {connectionTestResult && (
                 <div className={`text-xs rounded-xl p-3 border space-y-1.5 ${
                   connectionTestResult.ok
-                    ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/30'
-                    : 'text-rose-200 bg-rose-500/10 border-rose-500/30'
+                    ? 'text-emerald-800 dark:text-emerald-200 bg-emerald-500/10 border-emerald-500/25'
+                    : 'text-rose-800 dark:text-rose-200 bg-rose-500/10 border-rose-500/25'
                 }`}>
-                  <div className="font-bold flex items-center gap-2">
+                  <div className="font-bold flex items-center gap-2 flex-wrap">
                     <span>{connectionTestResult.ok ? '✅ 雲端連線診斷通過' : '❌ 雲端連線診斷異常'}</span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/30">
+                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
                       GET {connectionTestResult.getOk ? '正常' : '失敗'} / POST {connectionTestResult.postOk ? '正常' : '失敗'}
                     </span>
                   </div>
@@ -423,31 +488,32 @@ export default function SetupGuide() {
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                 <button
                   onClick={handleSave}
-                  className="flex-1 flex items-center justify-center py-3 px-4 rounded-xl text-sm font-bold text-[#0f172a] bg-[var(--color-accent-blue)] hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                  className="ds-btn ds-btn-primary flex-1"
                 >
-                  {saved ? <Check className="w-5 h-5 mr-2" /> : <Save className="w-5 h-5 mr-2" />}
-                  {saved ? '已儲存！' : '儲存連線設定'}
+                  {saved ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+                  <span>{saved ? '已儲存！' : '儲存連線設定'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleTestConnection}
                   disabled={isTestingConnection || !url.trim()}
-                  className="sm:w-44 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-50 active:scale-95 transition-all cursor-pointer"
+                  className="ds-btn ds-btn-secondary sm:w-44"
                 >
-                  <Wifi className={`w-4 h-4 text-sky-400 ${isTestingConnection ? 'animate-pulse' : ''}`} />
+                  <Wifi className={`w-4 h-4 text-sky-600 dark:text-sky-400 ${isTestingConnection ? 'animate-spin' : ''}`} />
                   <span>{isTestingConnection ? '連線測試中...' : '測試雲端連線'}</span>
                 </button>
               </div>
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl">
-              <h2 className="text-base font-bold text-[var(--color-text-main)] mb-4 flex items-center gap-2">
-                <Key className="w-5 h-5 text-indigo-400" />
+            {/* Gemini API Key */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-3">
+              <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Key className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 Google Gemini API 金鑰
               </h2>
-              <p className="text-xs text-[var(--color-text-dim)] mb-3 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 用於啟用「採購單 AI 智慧辨識」功能。您的金鑰僅會安全地儲存於本機瀏覽器，不會上傳至任何其他伺服器。
-                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 ml-1 underline underline-offset-2">
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 hover:underline ml-1">
                   免費申請金鑰
                 </a>
               </p>
@@ -457,56 +523,58 @@ export default function SetupGuide() {
                   value={geminiKey}
                   onChange={(e) => setGeminiKey(e.target.value)}
                   placeholder="AIzaSy..."
-                  className="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-3 pr-10 text-sm text-[var(--color-text-main)] placeholder-[var(--color-text-dim)] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none font-mono"
+                  className="ds-input !pr-10 font-mono"
                 />
                 <button
+                  type="button"
                   onClick={() => setShowGeminiKey(!showGeminiKey)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 transition-colors cursor-pointer"
                 >
                   {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               <button
                 onClick={handleSaveGeminiKey}
-                className="mt-4 w-full flex items-center justify-center py-3 px-4 rounded-xl text-sm font-bold text-white bg-indigo-500 hover:bg-indigo-600 active:scale-95 transition-all shadow-[0_0_15px_rgba(99,102,241,0.2)]"
+                className="ds-btn bg-indigo-600 hover:bg-indigo-500 text-white w-full"
               >
-                {geminiSaved ? <Check className="w-5 h-5 mr-2" /> : <Save className="w-5 h-5 mr-2" />}
-                {geminiSaved ? '金鑰已儲存！' : '儲存 AI 金鑰'}
+                {geminiSaved ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+                <span>{geminiSaved ? '金鑰已儲存！' : '儲存 AI 金鑰'}</span>
               </button>
             </div>
 
-            <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-4">
+            {/* Sync Status */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl space-y-4">
               <div className="flex flex-wrap justify-between items-center gap-2">
-                 <div>
-                   <h2 className="text-base font-bold text-[var(--color-text-main)] flex items-center gap-2">
-                     <span>雲端同步狀態</span>
-                     {syncQueue.length === 0 ? (
-                       <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                         <Check className="w-3 h-3 stroke-[3]" /> 已全數同步
-                       </span>
-                     ) : (
-                       <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
-                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                         {syncQueue.length} 筆待同步
-                       </span>
-                     )}
-                   </h2>
-                   <p className="text-xs text-slate-400 mt-1">
-                     {syncQueue.length === 0
-                       ? '目前所有本機異動均已與 Google Sheet 試算表保持一致。'
-                       : '目前有操作暫存於本機隊列中，點選下方按鈕可進行重試或直接清空。'}
-                   </p>
-                 </div>
+                <div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                    <span>雲端同步狀態</span>
+                    {syncQueue.length === 0 ? (
+                      <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                        <Check className="w-3 h-3 stroke-[3]" /> 已全數同步
+                      </span>
+                    ) : (
+                      <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[11px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1.5 font-mono tabular-nums">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        {syncQueue.length} 筆待同步
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    {syncQueue.length === 0
+                      ? '目前所有本機異動均已與 Google Sheet 試算表保持一致。'
+                      : '目前有操作暫存於本機隊列中，點選下方按鈕可進行重試或直接清空。'}
+                  </p>
+                </div>
               </div>
 
               {error && (
-                <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-1.5">
+                <div className="text-xs text-rose-800 dark:text-rose-200 bg-rose-500/10 border border-rose-500/25 p-3 rounded-xl flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="flex-1 space-y-2">
                     <div>
                       <span className="font-bold">同步中斷提示：</span> {error}
                     </div>
-                    <div className="text-[11px] text-rose-300/85 leading-relaxed">
+                    <div className="text-[11px] text-rose-700 dark:text-rose-300/90 leading-relaxed">
                       建議檢查：(1) GAS 部署「誰可以存取」是否設為「所有人」且網址為 <code className="font-mono">/exec</code>；(2) 是否已複製「後端代碼與文件」最新 v2.6 腳本並以「新版本」重新部署；(3) 若僅單筆舊操作卡住，可於下方明細單獨移除該筆再重試。
                     </div>
                     <div className="flex flex-wrap gap-2 pt-0.5">
@@ -514,14 +582,14 @@ export default function SetupGuide() {
                         type="button"
                         onClick={handleTestConnection}
                         disabled={isTestingConnection || !url.trim()}
-                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-rose-100 border border-white/15 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                        className="ds-btn ds-btn-secondary !min-h-[34px] !h-8 !text-[11px]"
                       >
                         {isTestingConnection ? '測試中...' : '執行連線診斷'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setTab('docs')}
-                        className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer"
+                        className="ds-btn bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-500/30 !min-h-[34px] !h-8 !text-[11px]"
                       >
                         前往「後端代碼與文件」更新腳本 →
                       </button>
@@ -534,21 +602,19 @@ export default function SetupGuide() {
                 <button
                   onClick={syncData}
                   disabled={isLoading || !gasApiUrl}
-                  className={`flex-1 flex items-center justify-center py-2.5 px-4 rounded-xl text-xs font-bold active:scale-95 transition-all outline-none ${
-                    isLoading || !gasApiUrl ? 'bg-white/5 text-[var(--color-text-dim)] cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 font-black cursor-pointer'
-                  }`}
+                  className="ds-btn ds-btn-primary flex-1"
                 >
-                  <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  {isLoading ? '正在同步試算表...' : '立即重試同步'}
+                  <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                  <span>{isLoading ? '正在同步試算表...' : '立即重試同步'}</span>
                 </button>
 
                 {syncQueue.length > 0 && (
                   <>
                     <button
                       onClick={() => setShowQueueDetails(!showQueueDetails)}
-                      className="px-3.5 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                      className="ds-btn ds-btn-secondary"
                     >
-                      <ListFilter className="w-4 h-4 text-amber-400" />
+                      <ListFilter className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       <span>{showQueueDetails ? '收合明細' : `檢視明細 (${syncQueue.length})`}</span>
                     </button>
 
@@ -558,7 +624,7 @@ export default function SetupGuide() {
                           clearSyncQueue();
                         }
                       }}
-                      className="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                      className="ds-btn bg-rose-500/12 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25"
                       title="清空佇列中的所有操作，解決卡單問題"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -570,12 +636,12 @@ export default function SetupGuide() {
 
               {/* Queue Items Detail List */}
               {showQueueDetails && syncQueue.length > 0 && (
-                <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
-                  <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] space-y-2">
+                  <div className="text-xs font-bold text-[var(--text-secondary)] flex items-center justify-between">
                     <span>待同步隊列明細（按順序發送）：</span>
-                    <span className="text-[11px] text-slate-500 font-mono">共 {syncQueue.length} 筆</span>
+                    <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">共 {syncQueue.length} 筆</span>
                   </div>
-                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
                     {syncQueue.map((item, qIdx) => {
                       const actionLabelMap: Record<string, string> = {
                         batchStockIn: '批次到貨入庫',
@@ -628,32 +694,32 @@ export default function SetupGuide() {
                           key={item.id || qIdx}
                           className={`flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg text-xs border ${
                             isBlockedHead
-                              ? 'bg-rose-500/10 border-rose-500/40'
-                              : 'bg-black/40 border-white/5'
+                              ? 'bg-rose-500/10 border-rose-500/35'
+                              : 'ds-panel-elevated'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className="w-5 text-slate-500 font-mono text-[11px] shrink-0">{qIdx + 1}.</span>
+                            <span className="w-5 text-[var(--text-muted)] font-mono text-[11px] shrink-0 tabular-nums">{qIdx + 1}.</span>
                             {isBlockedHead && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-500/30 text-rose-200 border border-rose-500/40 shrink-0">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-200 border border-rose-500/30 shrink-0">
                                 卡住中
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25 shrink-0">
                               {actionName}
                             </span>
-                            <span className="text-slate-300 truncate" title={detailText}>{detailText}</span>
+                            <span className="text-[var(--text-primary)] truncate" title={detailText}>{detailText}</span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0 ml-2">
-                            <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
+                            <span className="text-[10px] text-[var(--text-muted)] font-mono hidden sm:inline tabular-nums">
                               {item.timestamp ? item.timestamp.split('T')[1]?.substring(0, 8) : ''}
                             </span>
                             <button
                               onClick={() => removeFromSyncQueue(item.id)}
-                              className={`px-2 py-1 rounded transition-colors cursor-pointer flex items-center gap-1 ${
+                              className={`px-2 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1 ${
                                 isBlockedHead
-                                  ? 'text-rose-200 bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-bold'
-                                  : 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10'
+                                  ? 'text-rose-700 dark:text-rose-200 bg-rose-500/15 hover:bg-rose-500/25 text-[11px] font-bold'
+                                  : 'text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10'
                               }`}
                               title="自佇列中單獨移除此項"
                             >
@@ -669,37 +735,41 @@ export default function SetupGuide() {
               )}
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl border-orange-500/20 bg-orange-500/5">
-              <h2 className="text-base font-bold text-orange-200 mb-2">資料庫維護工具</h2>
-              <p className="text-xs text-orange-200/60 mb-4">若您手動在 Google Sheets 新增了多行資料，或需要為雲端試算表自動補齊最新欄位（如 products 表的預計進貨日 expected_restock_date、brand、specification 等），請執行此功能以自動補齊表頭與生成缺失的 ID 並確保格式正確。</p>
+            {/* Database Maintenance Tool */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl border-orange-500/25 bg-orange-500/5 space-y-3">
+              <h2 className="text-base font-bold text-orange-800 dark:text-orange-200">資料庫維護工具</h2>
+              <p className="text-xs text-orange-900/80 dark:text-orange-200/75 leading-relaxed">
+                若您手動在 Google Sheets 新增了多行資料，或需要為雲端試算表自動補齊最新欄位（如 products 表的預計進貨日 expected_restock_date、brand、specification 等），請執行此功能以自動補齊表頭與生成缺失的 ID 並確保格式正確。
+              </p>
               <button
                 onClick={() => useStore.getState().reformatDatabase()}
                 disabled={isLoading || !gasApiUrl}
-                className={`w-full flex items-center justify-center py-3 px-4 rounded-xl text-sm font-bold active:scale-95 transition-all outline-none border border-orange-500/30 text-orange-200 bg-orange-500/10 hover:bg-orange-500/20 disabled:opacity-50`}
+                className="ds-btn w-full border border-orange-500/30 text-orange-800 dark:text-orange-200 bg-orange-500/12 hover:bg-orange-500/20"
               >
                 整理資料庫格式、補齊欄位與 ID
               </button>
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 space-y-4">
+            {/* Cloud Repair & Overwrite */}
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl border-emerald-500/25 bg-emerald-500/5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-emerald-200 flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h2 className="text-base font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>雲端試算表手動修復與強行校正</span>
                 </h2>
-                <span className="text-[11px] font-mono text-emerald-300/80">覆寫前請先更新 GAS v2.6</span>
+                <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300/80">覆寫前請先更新 GAS v2.6</span>
               </div>
-              <p className="text-xs text-emerald-200/70 leading-relaxed">
+              <p className="text-xs text-emerald-900/80 dark:text-emerald-200/75 leading-relaxed">
                 若 Google 試算表發生資料缺漏或與最完整裝置不一致，可於該裝置點擊下方對應工作表，以本機資料安全覆寫還原至雲端（支援 5 大核心資料表，覆寫採快照防遺失機制）。
               </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 font-semibold text-xs text-emerald-100">
-                <div className="p-3.5 bg-black/40 rounded-xl border border-white/10 space-y-2.5 flex flex-col justify-between">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 font-semibold text-xs">
+                <div className="ds-panel p-3.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="flex justify-between items-center mb-1 text-[var(--text-primary)]">
                       <span>1. 庫存工作表 (stock) 校正</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">本機批次數：{stock.length} 筆</p>
+                    <p className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">本機批次數：{stock.length} 筆</p>
                   </div>
                   <button
                     onClick={() => {
@@ -711,18 +781,18 @@ export default function SetupGuide() {
                       });
                     }}
                     disabled={isLoading || !gasApiUrl}
-                    className="w-full flex items-center justify-center py-2 px-3 rounded-lg text-xs font-bold transition-colors border border-emerald-500/40 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                    className="ds-btn w-full border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20"
                   >
                     以本地快取覆寫雲端庫存
                   </button>
                 </div>
 
-                <div className="p-3.5 bg-black/40 rounded-xl border border-white/10 space-y-2.5 flex flex-col justify-between">
+                <div className="ds-panel p-3.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="flex justify-between items-center mb-1 text-[var(--text-primary)]">
                       <span>2. 交易紀錄 (transactions) 補齊</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">本機紀錄數：{transactions.length} 筆</p>
+                    <p className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">本機紀錄數：{transactions.length} 筆</p>
                   </div>
                   <button
                     onClick={() => {
@@ -734,18 +804,18 @@ export default function SetupGuide() {
                       });
                     }}
                     disabled={isLoading || !gasApiUrl}
-                    className="w-full flex items-center justify-center py-2 px-3 rounded-lg text-xs font-bold transition-colors border border-emerald-500/40 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                    className="ds-btn w-full border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20"
                   >
                     以本地快取還原雲端交易
                   </button>
                 </div>
 
-                <div className="p-3.5 bg-black/40 rounded-xl border border-white/10 space-y-2.5 flex flex-col justify-between">
+                <div className="ds-panel p-3.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="flex justify-between items-center mb-1 text-[var(--text-primary)]">
                       <span>3. 採購單 (purchase_orders) 同步</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">本機採購單：{purchaseOrders.length} 筆（含單據號與照片連結）</p>
+                    <p className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">本機採購單：{purchaseOrders.length} 筆（含單據號與照片連結）</p>
                   </div>
                   <button
                     onClick={() => {
@@ -757,18 +827,18 @@ export default function SetupGuide() {
                       });
                     }}
                     disabled={isLoading || !gasApiUrl}
-                    className="w-full flex items-center justify-center py-2 px-3 rounded-lg text-xs font-bold transition-colors border border-emerald-500/40 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                    className="ds-btn w-full border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20"
                   >
                     以本地快取同步雲端採購單
                   </button>
                 </div>
 
-                <div className="p-3.5 bg-black/40 rounded-xl border border-white/10 space-y-2.5 flex flex-col justify-between">
+                <div className="ds-panel p-3.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="flex justify-between items-center mb-1 text-[var(--text-primary)]">
                       <span>4. 商品主檔 (products) 同步</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">本機商品數：{products.length} 筆</p>
+                    <p className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">本機商品數：{products.length} 筆</p>
                   </div>
                   <button
                     onClick={() => {
@@ -780,18 +850,18 @@ export default function SetupGuide() {
                       });
                     }}
                     disabled={isLoading || !gasApiUrl}
-                    className="w-full flex items-center justify-center py-2 px-3 rounded-lg text-xs font-bold transition-colors border border-emerald-500/40 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                    className="ds-btn w-full border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20"
                   >
                     以本地快取覆寫雲端商品
                   </button>
                 </div>
 
-                <div className="p-3.5 bg-black/40 rounded-xl border border-white/10 space-y-2.5 flex flex-col justify-between">
+                <div className="ds-panel p-3.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="flex justify-between items-center mb-1 text-[var(--text-primary)]">
                       <span>5. 供應商名單 (vendors) 同步</span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">本機廠商數：{vendors.length} 筆</p>
+                    <p className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">本機廠商數：{vendors.length} 筆</p>
                   </div>
                   <button
                     onClick={() => {
@@ -803,60 +873,60 @@ export default function SetupGuide() {
                       });
                     }}
                     disabled={isLoading || !gasApiUrl}
-                    className="w-full flex items-center justify-center py-2 px-3 rounded-lg text-xs font-bold transition-colors border border-emerald-500/40 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                    className="ds-btn w-full border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20"
                   >
                     以本地快取覆寫雲端廠商
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-emerald-300/65 leading-relaxed">
+              <p className="text-[11px] text-emerald-800/75 dark:text-emerald-300/70 leading-relaxed">
                 * 提醒：覆寫功能需搭配 Google Apps Script v2.6 代碼。請點選上方「後端代碼與文件」，複製最新腳本更新部署後再執行復原。
               </p>
             </div>
 
             {/* Full-Site JSON Snapshot Backup & Restore */}
-            <div className="glass-panel p-4 rounded-2xl border border-sky-500/25 bg-sky-500/5 space-y-4">
+            <div className="ds-panel p-4 sm:p-5 rounded-2xl border-sky-500/25 bg-sky-500/5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-sky-200 flex items-center gap-2">
-                  <Database className="w-5 h-5 text-sky-400 shrink-0" />
+                <h2 className="text-base font-bold text-sky-900 dark:text-sky-200 flex items-center gap-2">
+                  <Database className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>全站資料 JSON 快照備份與還原</span>
                 </h2>
-                <span className="text-[11px] font-mono text-sky-300/80 tabular-nums">
+                <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300/80 tabular-nums">
                   含 6 大資料表與 {countBackupPhotos(purchaseOrders, transactions)} 張單據照片
                 </span>
               </div>
-              <p className="text-xs text-sky-200/75 leading-relaxed">
+              <p className="text-xs text-sky-900/80 dark:text-sky-200/80 leading-relaxed">
                 完整匯出或還原所有本地資料（商品、廠商、庫存、採購單、交易紀錄、網路訂單、設定），並<strong>完整保留全部採購單與進貨單據照片（含 Google Drive 連結與離線影像資料）</strong>。建議在進行大規模調整前先匯出一份本機 JSON 快照。
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px] font-mono">
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">商品</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{products.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">商品</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{products.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">廠商</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{vendors.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">廠商</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{vendors.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">庫存</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{stock.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">庫存</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{stock.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">採購單</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{purchaseOrders.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">採購單</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{purchaseOrders.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">交易</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{transactions.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">交易</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{transactions.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between">
-                  <span className="text-slate-400">網單</span>
-                  <span className="text-slate-100 font-bold tabular-nums">{onlineOrders.length}</span>
+                <div className="ds-panel px-2.5 py-2 rounded-lg flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)] font-sans">網單</span>
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">{onlineOrders.length}</span>
                 </div>
-                <div className="px-2.5 py-2 rounded-lg bg-sky-950/50 border border-sky-500/30 flex items-center justify-between">
-                  <span className="text-sky-300 flex items-center gap-1"><ImageIcon className="w-3 h-3" />照片</span>
-                  <span className="text-sky-200 font-bold tabular-nums">{countBackupPhotos(purchaseOrders, transactions)}</span>
+                <div className="px-2.5 py-2 rounded-lg bg-sky-500/12 border border-sky-500/25 flex items-center justify-between">
+                  <span className="text-sky-700 dark:text-sky-300 font-sans flex items-center gap-1"><ImageIcon className="w-3 h-3" />照片</span>
+                  <span className="text-sky-800 dark:text-sky-200 font-bold tabular-nums">{countBackupPhotos(purchaseOrders, transactions)}</span>
                 </div>
               </div>
 
@@ -864,7 +934,7 @@ export default function SetupGuide() {
                 <button
                   type="button"
                   onClick={handleExportFullBackup}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors cursor-pointer"
+                  className="ds-btn ds-btn-primary flex-1"
                 >
                   <Download className="w-4 h-4" />
                   <span>匯出全站完整 JSON 備份（含單據照片）</span>
@@ -874,9 +944,9 @@ export default function SetupGuide() {
                   type="button"
                   onClick={() => backupFileInputRef.current?.click()}
                   disabled={isImportingBackup}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="ds-btn ds-btn-secondary flex-1"
                 >
-                  <Upload className="w-4 h-4 text-sky-400" />
+                  <Upload className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <span>匯入並還原 JSON 快照檔案</span>
                 </button>
 
@@ -888,7 +958,7 @@ export default function SetupGuide() {
                   onChange={handleSelectBackupFile}
                 />
               </div>
-              <p className="text-[11px] text-sky-300/65 leading-relaxed">
+              <p className="text-[11px] text-sky-800/75 dark:text-sky-300/70 leading-relaxed">
                 * 匯入 JSON 快照後將優先還原本機資料庫與所有單據照片，不會直接覆動試算表；若需將還原後的資料同步寫回 Google 試算表，請接著點擊上方對應工作表的「覆寫雲端」修復按鈕。
               </p>
             </div>
@@ -896,87 +966,87 @@ export default function SetupGuide() {
         )}
 
         {tab === 'docs' && (
-           <div className="glass-panel p-4 rounded-2xl text-sm space-y-4">
-             <div className="p-4 bg-[var(--color-accent-blue)]/10 border border-[var(--color-accent-blue)]/30 rounded-xl text-blue-100">
-               <FileCode2 className="w-6 h-6 mb-2 text-[var(--color-accent-blue)]" />
-               <h3 className="font-bold text-[var(--color-accent-blue)]">關於 PWA (漸進式網頁應用) 的重要提醒</h3>
-               <p className="mt-1 text-white/90">
-                 此系統提供離線操作、條碼掃描以及快速的本地搜尋功能。為了讓您能在各平台順暢使用，我們已將其建置為 <strong>PWA (漸進式網頁應用程式)</strong>。
-               </p>
-               <ul className="list-disc pl-5 mt-2 space-y-1 text-white/90">
-                 <li><strong>iOS 使用方式：</strong> 請在 Safari 開啟此網址，點擊「分享」圖示，然後選擇 <strong>「加入主畫面」</strong>。它的運作會與一般的原生 App 一模一樣且支援離線。</li>
-                 <li><strong>Android/電腦版：</strong> 請使用 Chrome 開啟，根據提示選擇「安裝應用程式」。</li>
-               </ul>
-             </div>
+          <div className="ds-panel p-4 sm:p-5 rounded-2xl text-sm space-y-6">
+            <div className="p-4 bg-sky-500/10 border border-sky-500/25 rounded-xl">
+              <FileCode2 className="w-6 h-6 mb-2 text-sky-600 dark:text-sky-400" />
+              <h3 className="font-bold text-sky-800 dark:text-sky-300">關於 PWA (漸進式網頁應用) 的重要提醒</h3>
+              <p className="mt-1 text-[var(--text-primary)]">
+                此系統提供離線操作、條碼掃描以及快速的本地搜尋功能。為了讓您能在各平台順暢使用，我們已將其建置為 <strong>PWA (漸進式網頁應用程式)</strong>。
+              </p>
+              <ul className="list-disc pl-5 mt-2 space-y-1 text-[var(--text-secondary)]">
+                <li><strong className="text-[var(--text-primary)]">iOS 使用方式：</strong> 請在 Safari 開啟此網址，點擊「分享」圖示，然後選擇 <strong className="text-[var(--text-primary)]">「加入主畫面」</strong>。它的運作會與一般的原生 App 一模一樣且支援離線。</li>
+                <li><strong className="text-[var(--text-primary)]">Android/電腦版：</strong> 請使用 Chrome 開啟，根據提示選擇「安裝應用程式」。</li>
+              </ul>
+            </div>
 
-             <section>
-                <h3 className="text-base font-bold text-[var(--color-text-main)]">1. Google Sheets 結構設定</h3>
-                <p className="text-[var(--color-text-dim)] mt-1">請建立一個 Google Sheet，並確保下方有這六個工作表（<strong>欄位順序無須固定，系統會依照第 1 列的表頭名稱自動動態對齊，只要包含該欄位即可</strong>）：</p>
-                <ul className="list-disc pl-5 mt-2 space-y-1 text-white/80 font-mono text-xs break-words">
-                  <li><strong>products</strong> (商品表): product_id, barcode, name, category, brand, unit, cost_price, vendor_id, has_expiry, specification, min_stock, is_discontinued, expected_restock_date, created_at</li>
-                  <li><strong>vendors</strong> (供應商): vendor_id, vendor_name, contact, phone, free_shipping_threshold</li>
-                  <li><strong>stock</strong> (庫存表): stock_id, product_id, name, location, floor, area, quantity, expiry_date, specification, last_update</li>
-                  <li><strong>transactions</strong> (交易明細表): transaction_id, online_order_id, platform, product_id, name, type, quantity, price, location, floor, area, specification, cost_price, vendor_id, date, note, operator</li>
-                  <li><strong>purchase_orders</strong> (採購單表): po_id, vendor_id, vendor_name, product_id, name, specification, ordered_quantity, received_quantity, cost_price, status, order_date, expected_date, note, operator, invoice_number, invoice_image_url</li>
-                  <li><strong>網路訂單</strong> (網路訂單): order_id (訂單編號), platform (來源平台), product_id (商品編號), product_name (商品名稱), quantity (數量), price (金額), customer_name (買家), 最晚出貨期限 (shipping_deadline), order_status (訂單狀態), created_at (下單時間), specification (規格), shipping_method (物流方式)</li>
-                </ul>
-             </section>
+            <section>
+              <h3 className="text-base font-bold text-[var(--text-primary)]">1. Google Sheets 結構設定</h3>
+              <p className="text-[var(--text-secondary)] mt-1">請建立一個 Google Sheet，並確保下方有這六個工作表（<strong>欄位順序無須固定，系統會依照第 1 列的表頭名稱自動動態對齊，只要包含該欄位即可</strong>）：</p>
+              <ul className="list-disc pl-5 mt-2 space-y-1.5 text-[var(--text-secondary)] font-mono text-xs break-words">
+                <li><strong className="text-[var(--text-primary)]">products</strong> (商品表): product_id, barcode, name, category, brand, unit, cost_price, vendor_id, has_expiry, specification, min_stock, is_discontinued, expected_restock_date, created_at</li>
+                <li><strong className="text-[var(--text-primary)]">vendors</strong> (供應商): vendor_id, vendor_name, contact, phone, free_shipping_threshold</li>
+                <li><strong className="text-[var(--text-primary)]">stock</strong> (庫存表): stock_id, product_id, name, location, floor, area, quantity, expiry_date, specification, last_update</li>
+                <li><strong className="text-[var(--text-primary)]">transactions</strong> (交易明細表): transaction_id, online_order_id, platform, product_id, name, type, quantity, price, location, floor, area, specification, cost_price, vendor_id, date, note, operator</li>
+                <li><strong className="text-[var(--text-primary)]">purchase_orders</strong> (採購單表): po_id, vendor_id, vendor_name, product_id, name, specification, ordered_quantity, received_quantity, cost_price, status, order_date, expected_date, note, operator, invoice_number, invoice_image_url</li>
+                <li><strong className="text-[var(--text-primary)]">網路訂單</strong> (網路訂單): order_id (訂單編號), platform (來源平台), product_id (商品編號), product_name (商品名稱), quantity (數量), price (金額), customer_name (買家), 最晚出貨期限 (shipping_deadline), order_status (訂單狀態), created_at (下單時間), specification (規格), shipping_method (物流方式)</li>
+              </ul>
+            </section>
 
-             <section>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-8 mb-3">
-                  <div>
-                    <h3 className="text-base font-bold text-[var(--color-text-main)] flex items-center gap-2">
-                      <span>2. Google Apps Script 伺服器代碼</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 text-slate-950">
-                        v2.6 最新版
-                      </span>
-                    </h3>
-                    <p className="text-[var(--color-text-dim)] mt-0.5 text-xs">在 Google 試算表中點選「擴充功能 &gt; Apps Script」，將以下代碼覆蓋貼上並部署為網頁應用程式：</p>
-                  </div>
-                  <button
-                    onClick={handleCopyScript}
-                    className="px-4 py-2 bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-md shadow-sky-500/20 active:scale-95 cursor-pointer shrink-0"
-                  >
-                    {copiedScript ? <CheckCheck className="w-4 h-4 stroke-[3]" /> : <Copy className="w-4 h-4" />}
-                    <span>{copiedScript ? '代碼已複製到剪貼簿！' : '一鍵複製全部代碼'}</span>
-                  </button>
-                </div>
-
-                {/* Prominent Apps Script Update Reminder Notice */}
-                <div className="p-4 bg-gradient-to-r from-amber-500/15 via-sky-500/10 to-indigo-500/10 border-2 border-amber-500/40 rounded-2xl mb-3 space-y-3 shadow-lg shadow-amber-500/5">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded text-xs font-black bg-amber-400 text-slate-950 flex items-center gap-1.5 shadow-sm">
-                      <AlertTriangle className="w-3.5 h-3.5 fill-slate-950 stroke-none" />
-                      腳本更新提醒 (v2.6)
+            <section>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 mb-3">
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <span>2. Google Apps Script 伺服器代碼</span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500 text-slate-950">
+                      v2.6 最新版
                     </span>
-                    <span className="text-xs font-bold text-amber-300">2026-11-25 最新版（防遺失防護）</span>
-                  </div>
+                  </h3>
+                  <p className="text-[var(--text-secondary)] mt-0.5 text-xs">在 Google 試算表中點選「擴充功能 &gt; Apps Script」，將以下代碼覆蓋貼上並部署為網頁應用程式：</p>
+                </div>
+                <button
+                  onClick={handleCopyScript}
+                  className="ds-btn ds-btn-primary shrink-0"
+                >
+                  {copiedScript ? <CheckCheck className="w-4 h-4 stroke-[2.5]" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedScript ? '代碼已複製到剪貼簿！' : '一鍵複製全部代碼'}</span>
+                </button>
+              </div>
 
-                  <div className="text-xs text-slate-200 leading-relaxed bg-black/40 p-3 rounded-xl border border-white/5 space-y-1.5">
-                    <div className="font-bold text-amber-200 flex items-center gap-1.5">
-                      🚀 本次腳本重點升級（原子快照防遺失、45K 儲存格保護與全表修復）：
-                    </div>
-                    <ul className="list-disc pl-5 space-y-1 text-slate-300">
-                      <li><strong>原子快照與錯誤回滾保護（Never Clear Before Build）</strong>：所有 <code className="text-sky-300 font-mono">overwrite*</code> 與採購單寫入（<code className="text-sky-300 font-mono">addPurchaseOrder</code> / <code className="text-sky-300 font-mono">editPurchaseOrder</code>）改為先在記憶體驗證整理所有列資料、並對原表進行 <code className="text-sky-300 font-mono">snapshotSheetData</code> 快照備份後才覆寫；寫入若遇例外即自動以 <code className="text-sky-300 font-mono">restoreSheetData</code> 還原，杜絕清表後中斷造成試算表資料消失。</li>
-                      <li><strong>儲存格長度防呆與日期正規化</strong>：對所有寫入儲存格加入 45,000 字元防呆（過濾超限未上傳 base64 同時完整保留 Google Drive 圖片連結），採購單 <code className="text-sky-300 font-mono">order_date</code> / <code className="text-sky-300 font-mono">expected_date</code> 統一以純文字 <code className="text-sky-300 font-mono">yyyy-MM-dd</code> 格式存讀。</li>
-                      <li><strong>新增商品與廠商雲端修復接口</strong>：加入 <code className="text-sky-300 font-mono">overwriteProducts</code> 與 <code className="text-sky-300 font-mono">overwriteVendors</code>，配合系統設定頁 5 大工作表手動覆寫還原。</li>
-                    </ul>
-                    <div className="text-[11px] text-amber-300/90 font-medium pt-1 border-t border-white/10 mt-2">
-                      📌 <strong>更新步驟</strong>：
-                      點擊右上角「一鍵複製全部代碼」👉 開啟 Google 試算表「擴充功能 &gt; Apps Script」全選貼上 👉 點擊「部署 &gt; 管理部署」點選鉛筆圖示，版本選「新版本」後儲存即可！
-                    </div>
-                  </div>
+              {/* Prominent Apps Script Update Reminder Notice */}
+              <div className="p-4 bg-amber-500/8 border border-amber-500/30 rounded-2xl mb-3 space-y-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 fill-slate-950 stroke-none" />
+                    腳本更新提醒 (v2.6)
+                  </span>
+                  <span className="text-xs font-bold text-amber-800 dark:text-amber-300">2026-11-25 最新版（防遺失防護）</span>
                 </div>
 
-                <div className="relative group">
-                  <button
-                    onClick={handleCopyScript}
-                    className="absolute top-3 right-3 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border border-white/10 shadow-sm cursor-pointer z-10"
-                  >
-                    {copiedScript ? <CheckCheck className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-300" />}
-                    <span>{copiedScript ? '已複製！' : '複製代碼'}</span>
-                  </button>
-                  <pre id="gas-script-code" className="bg-black/50 border border-white/10 text-[var(--color-text-dim)] p-4 pt-10 rounded-xl overflow-x-auto text-xs font-mono max-h-[500px]">
+                <div className="ds-panel p-3.5 rounded-xl text-xs text-[var(--text-secondary)] leading-relaxed space-y-1.5">
+                  <div className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+                    🚀 本次腳本重點升級（原子快照防遺失、45K 儲存格保護與全表修復）：
+                  </div>
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li><strong className="text-[var(--text-primary)]">原子快照與錯誤回滾保護（Never Clear Before Build）</strong>：所有 <code className="text-sky-700 dark:text-sky-300 font-mono">overwrite*</code> 與採購單寫入（<code className="text-sky-700 dark:text-sky-300 font-mono">addPurchaseOrder</code> / <code className="text-sky-700 dark:text-sky-300 font-mono">editPurchaseOrder</code>）改為先在記憶體驗證整理所有列資料、並對原表進行 <code className="text-sky-700 dark:text-sky-300 font-mono">snapshotSheetData</code> 快照備份後才覆寫；寫入若遇例外即自動以 <code className="text-sky-700 dark:text-sky-300 font-mono">restoreSheetData</code> 還原，杜絕清表後中斷造成試算表資料消失。</li>
+                    <li><strong className="text-[var(--text-primary)]">儲存格長度防呆與日期正規化</strong>：對所有寫入儲存格加入 45,000 字元防呆（過濾超限未上傳 base64 同時完整保留 Google Drive 圖片連結），採購單 <code className="text-sky-700 dark:text-sky-300 font-mono">order_date</code> / <code className="text-sky-700 dark:text-sky-300 font-mono">expected_date</code> 統一以純文字 <code className="text-sky-700 dark:text-sky-300 font-mono">yyyy-MM-dd</code> 格式存讀。</li>
+                    <li><strong className="text-[var(--text-primary)]">新增商品與廠商雲端修復接口</strong>：加入 <code className="text-sky-700 dark:text-sky-300 font-mono">overwriteProducts</code> 與 <code className="text-sky-700 dark:text-sky-300 font-mono">overwriteVendors</code>，配合系統設定頁 5 大工作表手動覆寫還原。</li>
+                  </ul>
+                  <div className="text-[11px] text-amber-800 dark:text-amber-300/90 font-medium pt-2 border-t border-[var(--border-hairline)] mt-2">
+                    📌 <strong>更新步驟</strong>：
+                    點擊右上角「一鍵複製全部代碼」👉 開啟 Google 試算表「擴充功能 &gt; Apps Script」全選貼上 👉 點擊「部署 &gt; 管理部署」點選鉛筆圖示，版本選「新版本」後儲存即可！
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative group">
+                <button
+                  onClick={handleCopyScript}
+                  className="absolute top-3 right-3 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border border-white/15 shadow-sm cursor-pointer z-10"
+                >
+                  {copiedScript ? <CheckCheck className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-300" />}
+                  <span>{copiedScript ? '已複製！' : '複製代碼'}</span>
+                </button>
+                <pre id="gas-script-code" className="bg-slate-950 border border-[var(--border-hairline)] text-slate-200 p-4 pt-12 rounded-xl overflow-x-auto text-xs font-mono max-h-[500px] custom-scrollbar">
 {`// === 選填安全設定：API 存取保護金鑰 (建議自訂密碼，防止未授權讀寫) ===
 // 若留空 '' 則維持免金鑰運作；若填入自訂密碼，請同步填至系統「設定與同步 > API 存取保護金鑰」
 var API_TOKEN = '';
@@ -3083,18 +3153,28 @@ function doPost(e) {
 
   if (action === 'uploadInvoiceImage') {
     try {
+      var base64Data = String(data.imageBase64 || data.base64 || '').trim();
+      var mimeType = 'image/jpeg';
+      var cleanBase64 = base64Data;
+      var dataUriMatch = base64Data.match(/^data:([^;]+);base64,(.+)$/);
+      if (dataUriMatch) {
+        mimeType = dataUriMatch[1] || 'image/jpeg';
+        cleanBase64 = dataUriMatch[2];
+      } else if (cleanBase64.indexOf('base64,') !== -1) {
+        cleanBase64 = cleanBase64.split('base64,')[1];
+      }
+      cleanBase64 = String(cleanBase64 || '').replace(/\\s+/g, '');
+      if (!cleanBase64) {
+        return ContentService.createTextOutput(JSON.stringify({success: false, error: '未收到有效的圖片編碼資料'})).setMimeType(ContentService.MimeType.JSON);
+      }
+
       var folderName = '進貨單據歸檔';
       var folders = DriveApp.getFoldersByName(folderName);
       var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-      
-      var base64Data = data.imageBase64 || data.base64 || '';
-      var cleanBase64 = base64Data;
-      if (cleanBase64.indexOf('base64,') !== -1) {
-        cleanBase64 = cleanBase64.split('base64,')[1];
-      }
+
       var decoded = Utilities.base64Decode(cleanBase64);
       var fileName = data.fileName || ('Invoice_' + Utilities.formatDate(new Date(), 'GMT+8', 'yyyyMMdd_HHmmss') + '.jpg');
-      var blob = Utilities.newBlob(decoded, 'image/jpeg', fileName);
+      var blob = Utilities.newBlob(decoded, mimeType, fileName);
       var file = folder.createFile(blob);
       try {
         file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -3492,13 +3572,13 @@ function doGet(e) {
   }
 }`}
                 </pre>
-                </div>
-             </section>
+              </div>
+            </section>
 
-             <section>
-                <h3 className="text-base font-bold text-[var(--color-text-main)] mt-8">3. 原生 Flutter App (選填)</h3>
-                <p className="text-[var(--color-text-dim)] mt-1">如果您仍希望編譯成原生的手機 App 而非使用上述的 PWA，您可以使用 Flutter，並搭配 <code>mobile_scanner</code> 及 <code>sqflite</code> 開發，以下為核心邏輯參考：</p>
-                <pre className="bg-black/40 border border-white/10 text-[var(--color-text-dim)] p-4 rounded-xl mt-3 overflow-x-auto text-xs font-mono">
+            <section>
+              <h3 className="text-base font-bold text-[var(--text-primary)] mt-6">3. 原生 Flutter App (選填)</h3>
+              <p className="text-[var(--text-secondary)] mt-1">如果您仍希望編譯成原生的手機 App 而非使用上述的 PWA，您可以使用 Flutter，並搭配 <code className="font-mono">mobile_scanner</code> 及 <code className="font-mono">sqflite</code> 開發，以下為核心邏輯參考：</p>
+              <pre className="bg-slate-950 border border-[var(--border-hairline)] text-slate-300 p-4 rounded-xl mt-3 overflow-x-auto text-xs font-mono">
 {`// Example Flutter Main Logic (Reference)
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -3530,40 +3610,40 @@ class ScannerScreen extends StatelessWidget {
     );
   }
 }`}
-                </pre>
-             </section>
-           </div>
+              </pre>
+            </section>
+          </div>
         )}
       </div>
 
       {confirmAction.type !== null && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-[#0f172a] border border-white/10 rounded-2xl overflow-hidden shadow-2xl p-6 space-y-4">
+        <div className="ds-modal-backdrop !z-[100]">
+          <div className="ds-modal-panel max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-amber-500/20 border border-amber-500/30 rounded-xl shrink-0">
-                <AlertTriangle className="w-5 h-5 text-amber-400" />
+              <div className="p-2 bg-amber-500/12 border border-amber-500/25 rounded-xl shrink-0">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
               </div>
               <div className="flex-1 space-y-1">
-                <h3 className="text-sm font-bold text-white mb-1">{confirmAction.title}</h3>
-                <p className="text-xs text-zinc-400 leading-relaxed">{confirmAction.message}</p>
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">{confirmAction.title}</h3>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{confirmAction.message}</p>
               </div>
             </div>
 
-            <div className="bg-white/5 rounded-xl p-3 border border-white/5 flex justify-between items-center text-xs font-mono">
-              <span className="text-zinc-500 font-sans">本地預備寫入筆數</span>
-              <span className="text-emerald-400 font-bold tabular-nums">{confirmAction.targetCount} 筆</span>
+            <div className="ds-panel-elevated rounded-xl p-3 flex justify-between items-center text-xs font-mono">
+              <span className="text-[var(--text-secondary)] font-sans">本地預備寫入筆數</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">{confirmAction.targetCount} 筆</span>
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-2.5 pt-1">
               <button
                 onClick={() => setConfirmAction({ type: null, title: '', message: '', targetCount: 0 })}
-                className="flex-1 py-2 px-4 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-xs font-bold text-zinc-300 transition-colors cursor-pointer"
+                className="ds-btn ds-btn-secondary flex-1"
               >
                 取消
               </button>
               <button
                 onClick={handleExecuteOverwrite}
-                className="flex-1 py-2 px-4 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-[#0f172a] rounded-xl text-xs font-bold transition-all shadow-lg shadow-emerald-500/15 cursor-pointer"
+                className="ds-btn bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex-1"
               >
                 確認執行覆寫
               </button>
@@ -3573,19 +3653,19 @@ class ScannerScreen extends StatelessWidget {
       )}
 
       {pendingBackupImport && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[105] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-lg bg-[#0f172a] border border-sky-500/30 rounded-2xl overflow-hidden shadow-2xl p-6 space-y-4">
+        <div className="ds-modal-backdrop !z-[105]">
+          <div className="ds-modal-panel max-w-lg p-5 sm:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-sky-500/20 border border-sky-500/30 rounded-xl shrink-0">
-                  <Database className="w-5 h-5 text-sky-400" />
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="p-2 bg-sky-500/12 border border-sky-500/25 rounded-xl shrink-0">
+                  <Database className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">確認還原全站 JSON 快照備份？</h3>
-                  <p className="text-xs text-slate-400 mt-1 break-all">
-                    檔案：<span className="text-slate-200 font-mono">{pendingBackupImport.fileName}</span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">確認還原全站 JSON 快照備份？</h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 break-all">
+                    檔案：<span className="text-[var(--text-primary)] font-mono">{pendingBackupImport.fileName}</span>
                   </p>
-                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                  <p className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5">
                     備份時間：{pendingBackupImport.backup.exportedAt}
                   </p>
                 </div>
@@ -3594,57 +3674,57 @@ class ScannerScreen extends StatelessWidget {
                 type="button"
                 onClick={() => !isImportingBackup && setPendingBackupImport(null)}
                 disabled={isImportingBackup}
-                className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer disabled:opacity-50"
+                className="ds-icon-btn text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">商品主檔</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.products}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">商品主檔</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.products}</span>
               </div>
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">廠商名單</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.vendors}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">廠商名單</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.vendors}</span>
               </div>
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">庫存批次</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.stock}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">庫存批次</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.stock}</span>
               </div>
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">採購訂單</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.purchaseOrders}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">採購訂單</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.purchaseOrders}</span>
               </div>
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">交易紀錄</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.transactions}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">交易紀錄</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.transactions}</span>
               </div>
-              <div className="bg-white/5 rounded-lg p-2.5 border border-white/10 flex justify-between">
-                <span className="text-slate-400 font-sans">網路訂單</span>
-                <span className="text-white font-bold tabular-nums">{pendingBackupImport.counts.onlineOrders}</span>
+              <div className="ds-panel-elevated rounded-lg p-2.5 flex justify-between">
+                <span className="text-[var(--text-secondary)] font-sans">網路訂單</span>
+                <span className="text-[var(--text-primary)] font-bold tabular-nums">{pendingBackupImport.counts.onlineOrders}</span>
               </div>
             </div>
 
-            <div className="bg-sky-500/10 rounded-xl p-3 border border-sky-500/30 flex justify-between items-center text-xs">
-              <span className="text-sky-200 flex items-center gap-1.5 font-semibold">
-                <ImageIcon className="w-4 h-4 text-sky-400" />
+            <div className="bg-sky-500/10 rounded-xl p-3 border border-sky-500/25 flex justify-between items-center text-xs">
+              <span className="text-sky-800 dark:text-sky-200 flex items-center gap-1.5 font-semibold">
+                <ImageIcon className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 包含單據照片數量（完整還原留存）
               </span>
-              <span className="text-sky-300 font-mono font-bold tabular-nums">{pendingBackupImport.counts.photos} 張</span>
+              <span className="text-sky-700 dark:text-sky-300 font-mono font-bold tabular-nums">{pendingBackupImport.counts.photos} 張</span>
             </div>
 
-            <p className="text-[11px] text-amber-200/80 leading-relaxed bg-amber-500/10 border border-amber-500/25 rounded-xl p-3">
+            <p className="text-[11px] text-amber-800 dark:text-amber-200/85 leading-relaxed bg-amber-500/10 border border-amber-500/25 rounded-xl p-3">
               還原後會覆寫目前這台裝置的本機資料並清空舊的待同步佇列（不會立即蓋掉 Google 試算表）。若要將還原資料寫回雲端試算表，請接著點擊「雲端試算表手動修復」各表的覆寫按鈕。
             </p>
 
-            <div className="flex gap-3 pt-1">
+            <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setPendingBackupImport(null)}
                 disabled={isImportingBackup}
-                className="flex-1 py-2.5 px-4 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-xs font-bold text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                className="ds-btn ds-btn-secondary flex-1"
               >
                 取消
               </button>
@@ -3652,7 +3732,7 @@ class ScannerScreen extends StatelessWidget {
                 type="button"
                 onClick={handleConfirmImportBackup}
                 disabled={isImportingBackup}
-                className="flex-1 py-2.5 px-4 bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                className="ds-btn ds-btn-primary flex-1"
               >
                 {isImportingBackup ? '正在還原資料...' : '確認匯入還原本機資料'}
               </button>

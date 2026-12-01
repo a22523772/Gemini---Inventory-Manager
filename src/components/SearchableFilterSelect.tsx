@@ -219,17 +219,17 @@ export default function SearchableFilterSelect({
 
   const ringClass =
     accentColor === 'emerald'
-      ? 'focus-within:border-emerald-400 focus-within:ring-1 focus-within:ring-emerald-400/30'
+      ? 'focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20'
       : accentColor === 'indigo'
-      ? 'focus-within:border-indigo-400 focus-within:ring-1 focus-within:ring-indigo-400/30'
-      : 'focus-within:border-sky-400 focus-within:ring-1 focus-within:ring-sky-400/30';
+      ? 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20'
+      : 'focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20';
 
   const activeOptionTextClass =
     accentColor === 'emerald'
-      ? 'text-emerald-300 bg-emerald-500/15'
+      ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12'
       : accentColor === 'indigo'
-      ? 'text-indigo-300 bg-indigo-500/15'
-      : 'text-sky-300 bg-sky-500/15';
+      ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-500/12'
+      : 'text-sky-700 dark:text-sky-300 bg-sky-500/12';
 
   const hasActiveFilter = Boolean(value && value !== allValue);
 
@@ -240,11 +240,11 @@ export default function SearchableFilterSelect({
         inputRef.current?.focus();
         setIsOpen(true);
       }}
-      className={`relative flex items-center gap-1.5 transition-all cursor-text ${ringClass} ${className}`}
+      className={`relative flex items-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 md:px-2.5 rounded-xl md:rounded-lg bg-[var(--bg-input)] border border-[var(--border-hairline)] transition-colors cursor-text ${ringClass} ${className}`}
     >
       {icon && <span className="shrink-0 flex items-center">{icon}</span>}
       {prefixLabel && (
-        <span className="text-xs text-slate-400 font-bold shrink-0 whitespace-nowrap select-none">
+        <span className="text-xs text-[var(--text-secondary)] font-semibold shrink-0 whitespace-nowrap select-none">
           {prefixLabel}
         </span>
       )}
@@ -263,8 +263,8 @@ export default function SearchableFilterSelect({
         onKeyDown={handleKeyDown}
         placeholder={placeholder || allLabel}
         aria-label={prefixLabel || allLabel}
-        className={`w-full min-w-0 bg-transparent outline-none truncate placeholder-slate-400 ${
-          hasActiveFilter ? 'font-bold text-white' : 'text-slate-200'
+        className={`w-full min-w-0 bg-transparent outline-none truncate text-base md:text-xs placeholder:text-[var(--text-muted)] ${
+          hasActiveFilter ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-primary)]'
         } ${inputClassName}`}
       />
 
@@ -274,7 +274,7 @@ export default function SearchableFilterSelect({
             type="button"
             onMouseDown={handleClear}
             title="清除篩選條件"
-            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 md:p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -293,7 +293,7 @@ export default function SearchableFilterSelect({
             }
           }}
           title="展開選項"
-          className="p-1 rounded-md text-slate-400 hover:text-white transition-colors cursor-pointer"
+          className="p-1.5 md:p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
         >
           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -313,15 +313,15 @@ export default function SearchableFilterSelect({
               maxHeight: menuRect.maxHeight,
               zIndex: 9999,
             }}
-            className="bg-[#0f172a] border border-white/15 rounded-xl shadow-2xl shadow-black/60 overflow-hidden flex flex-col backdrop-blur-xl animate-in fade-in duration-100"
+            className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl shadow-2xl overflow-hidden flex flex-col"
           >
             {isKeywordFilter(value) && rawKeyword.trim() && (
-              <div className="px-3 py-1.5 bg-sky-500/10 border-b border-white/10 text-[11px] text-sky-300 flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 py-1.5 bg-sky-500/10 border-b border-[var(--border-hairline)] text-[11px] text-sky-700 dark:text-sky-300 flex items-center justify-between gap-2 shrink-0">
                 <span className="truncate">
-                  已即時關鍵字篩選：「<strong className="text-white">{rawKeyword}</strong>」
+                  關鍵字篩選：「<strong className="text-[var(--text-primary)]">{rawKeyword}</strong>」
                 </span>
-                <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
-                  {filteredOptions.length} 項符合
+                <span className="text-[10px] text-[var(--text-muted)] shrink-0 font-mono tabular-nums">
+                  {filteredOptions.length} 項
                 </span>
               </div>
             )}
@@ -333,17 +333,17 @@ export default function SearchableFilterSelect({
                   e.preventDefault();
                   handleSelectOption(allValue);
                 }}
-                className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                  !hasActiveFilter ? activeOptionTextClass : 'text-slate-300 hover:bg-white/10'
+                className={`w-full px-3 py-2.5 md:py-1.5 text-left text-sm md:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  !hasActiveFilter ? activeOptionTextClass : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className="truncate font-bold">{allLabel}</span>
+                <span className="truncate font-semibold">{allLabel}</span>
                 {!hasActiveFilter && <Check className="w-3.5 h-3.5 shrink-0" />}
               </button>
 
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-3 text-center text-xs text-slate-400">
-                  找不到完全符合選項，目前正以「<span className="text-sky-300 font-bold">{rawKeyword}</span>」關鍵字篩選商品
+                <div className="px-3 py-3 text-center text-xs text-[var(--text-muted)]">
+                  找不到完全符合選項，目前正以「<span className="text-sky-600 dark:text-sky-300 font-semibold">{rawKeyword}</span>」關鍵字篩選
                 </div>
               ) : (
                 filteredOptions.map((opt, idx) => {
@@ -357,18 +357,18 @@ export default function SearchableFilterSelect({
                         e.preventDefault();
                         handleSelectOption(opt.value);
                       }}
-                      className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      className={`w-full px-3 py-2.5 md:py-1.5 text-left text-sm md:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         isSelected
                           ? activeOptionTextClass
                           : isHighlighted
-                          ? 'bg-white/15 text-white'
-                          : 'text-slate-200 hover:bg-white/10'
+                          ? 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
                       }`}
                     >
                       <div className="min-w-0 flex-1 flex items-center gap-1.5">
                         <span className="truncate">{opt.label}</span>
                         {opt.hint && (
-                          <span className="text-[10px] font-mono text-slate-400 shrink-0">{opt.hint}</span>
+                          <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">{opt.hint}</span>
                         )}
                       </div>
                       {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}

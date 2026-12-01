@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronDown, Edit2, List } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, List } from 'lucide-react';
 
 interface StorageLocationSelectorProps {
   location: string;
@@ -24,8 +24,13 @@ export default function StorageLocationSelector({
   const [isCustomFloor, setIsCustomFloor] = useState(!availableFloors.includes(floor) && !!floor);
   const [isCustomArea, setIsCustomArea] = useState(!availableAreas.includes(area) && !!area);
 
+  const selectCls =
+    'w-full h-10 md:h-8 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] rounded-lg md:rounded-md px-2 py-1 text-sm md:text-xs text-[var(--text-primary)] appearance-none pr-6 cursor-pointer focus:outline-none focus:border-sky-500';
+  const customInputCls =
+    'w-full h-10 md:h-8 bg-[var(--bg-input)] border border-indigo-500/60 rounded-lg md:rounded-md px-2 py-1 text-sm md:text-xs text-[var(--text-primary)] pr-6 focus:outline-none focus:border-indigo-500';
+
   return (
-    <div className="grid grid-cols-3 gap-1 w-full min-w-0 sm:min-w-[210px]">
+    <div className="grid grid-cols-3 gap-1.5 w-full min-w-0 sm:min-w-[220px]">
       {/* 1. Location / Warehouse */}
       <div className="min-w-0">
         {!isCustomLocation ? (
@@ -40,20 +45,18 @@ export default function StorageLocationSelector({
                 }
                 onChange({ location: val });
               }}
-              className="w-full bg-[#1e293b] border border-white/10 hover:border-white/20 rounded px-1.5 py-1 text-[11px] text-white appearance-none pr-5 cursor-pointer"
+              className={selectCls}
               title="選擇存放倉庫/地點"
             >
               <option value="">-- 地點 --</option>
               {availableLocations.map(loc => (
-                <option key={loc} value={loc} className="bg-slate-900 text-white">
+                <option key={loc} value={loc}>
                   {loc}
                 </option>
               ))}
-              <option value="__CUSTOM__" className="bg-slate-900 text-indigo-300 font-bold">
-                + 自訂新地點...
-              </option>
+              <option value="__CUSTOM__">+ 自訂新地點...</option>
             </select>
-            <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         ) : (
           <div className="relative flex items-center">
@@ -63,15 +66,15 @@ export default function StorageLocationSelector({
               value={location}
               onChange={(e) => onChange({ location: e.target.value })}
               placeholder="新地點"
-              className="w-full bg-[#1e293b] border border-indigo-500/60 rounded px-1 py-1 text-[11px] text-white pr-5 focus:outline-none"
+              className={customInputCls}
             />
             <button
               type="button"
               onClick={() => setIsCustomLocation(false)}
-              className="absolute right-1 text-slate-400 hover:text-sky-300 p-0.5"
+              className="absolute right-1 text-[var(--text-muted)] hover:text-sky-600 dark:hover:text-sky-400 p-1 cursor-pointer"
               title="切換回下拉選單"
             >
-              <List className="w-3 h-3" />
+              <List className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -91,20 +94,18 @@ export default function StorageLocationSelector({
                 }
                 onChange({ floor: val });
               }}
-              className="w-full bg-[#1e293b] border border-white/10 hover:border-white/20 rounded px-1.5 py-1 text-[11px] text-white appearance-none pr-5 cursor-pointer"
+              className={selectCls}
               title="選擇樓層"
             >
               <option value="">-- 樓層 --</option>
               {availableFloors.map(fl => (
-                <option key={fl} value={fl} className="bg-slate-900 text-white">
+                <option key={fl} value={fl}>
                   {fl}
                 </option>
               ))}
-              <option value="__CUSTOM__" className="bg-slate-900 text-indigo-300 font-bold">
-                + 自訂樓層...
-              </option>
+              <option value="__CUSTOM__">+ 自訂樓層...</option>
             </select>
-            <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         ) : (
           <div className="relative flex items-center">
@@ -114,15 +115,15 @@ export default function StorageLocationSelector({
               value={floor}
               onChange={(e) => onChange({ floor: e.target.value })}
               placeholder="新樓層"
-              className="w-full bg-[#1e293b] border border-indigo-500/60 rounded px-1 py-1 text-[11px] text-white pr-5 focus:outline-none"
+              className={customInputCls}
             />
             <button
               type="button"
               onClick={() => setIsCustomFloor(false)}
-              className="absolute right-1 text-slate-400 hover:text-sky-300 p-0.5"
+              className="absolute right-1 text-[var(--text-muted)] hover:text-sky-600 dark:hover:text-sky-400 p-1 cursor-pointer"
               title="切換回下拉選單"
             >
-              <List className="w-3 h-3" />
+              <List className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -142,20 +143,18 @@ export default function StorageLocationSelector({
                 }
                 onChange({ area: val });
               }}
-              className="w-full bg-[#1e293b] border border-white/10 hover:border-white/20 rounded px-1.5 py-1 text-[11px] text-white appearance-none pr-5 cursor-pointer"
+              className={selectCls}
               title="選擇分區"
             >
               <option value="">-- 分區 --</option>
               {availableAreas.map(ar => (
-                <option key={ar} value={ar} className="bg-slate-900 text-white">
+                <option key={ar} value={ar}>
                   {ar}
                 </option>
               ))}
-              <option value="__CUSTOM__" className="bg-slate-900 text-indigo-300 font-bold">
-                + 自訂分區...
-              </option>
+              <option value="__CUSTOM__">+ 自訂分區...</option>
             </select>
-            <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         ) : (
           <div className="relative flex items-center">
@@ -165,15 +164,15 @@ export default function StorageLocationSelector({
               value={area}
               onChange={(e) => onChange({ area: e.target.value })}
               placeholder="新分區"
-              className="w-full bg-[#1e293b] border border-indigo-500/60 rounded px-1 py-1 text-[11px] text-white pr-5 focus:outline-none"
+              className={customInputCls}
             />
             <button
               type="button"
               onClick={() => setIsCustomArea(false)}
-              className="absolute right-1 text-slate-400 hover:text-sky-300 p-0.5"
+              className="absolute right-1 text-[var(--text-muted)] hover:text-sky-600 dark:hover:text-sky-400 p-1 cursor-pointer"
               title="切換回下拉選單"
             >
-              <List className="w-3 h-3" />
+              <List className="w-3.5 h-3.5" />
             </button>
           </div>
         )}

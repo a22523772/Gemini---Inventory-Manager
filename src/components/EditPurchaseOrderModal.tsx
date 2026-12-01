@@ -202,96 +202,97 @@ export default function EditPurchaseOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-[#0f172a] border border-white/15 rounded-2xl w-full max-w-6xl 2xl:max-w-7xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="ds-modal-backdrop">
+      <div className="ds-modal-panel max-w-6xl 2xl:max-w-7xl">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-white/10 bg-white/[0.02] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-              <Package className="w-5 h-5" />
+        <div className="px-4 py-3.5 md:px-5 md:py-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+              <Package className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-white text-base sm:text-lg">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-[var(--text-primary)] text-base md:text-sm truncate">
                   編輯採購單 #{po.po_id}
                 </h3>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  status === 'completed' ? 'bg-emerald-500/20 text-emerald-400' :
-                  status === 'partial' ? 'bg-amber-500/20 text-amber-300' :
-                  status === 'cancelled' ? 'bg-slate-500/20 text-slate-400' :
-                  'bg-sky-500/20 text-sky-400'
+                <span className={`text-xs font-semibold ${
+                  status === 'completed' ? 'text-emerald-700 dark:text-emerald-400' :
+                  status === 'partial' ? 'text-amber-700 dark:text-amber-300' :
+                  status === 'cancelled' ? 'text-[var(--text-muted)]' :
+                  'text-sky-700 dark:text-sky-400'
                 }`}>
-                  {status === 'completed' ? '已結案' :
+                  · {status === 'completed' ? '已結案' :
                    status === 'partial' ? '部分到貨' :
                    status === 'cancelled' ? '已取消' : '待到貨'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                可修改廠商、品項數量、進貨狀態，或手動結案清除在途庫存
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                修改廠商、品項數量、進貨狀態，或手動結案清除在途庫存
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="ds-icon-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 custom-scrollbar">
           {formError && (
-            <div className="bg-red-500/15 border border-red-500/30 text-red-200 rounded-xl p-3 text-xs font-bold flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-200 rounded-xl p-3 text-xs font-semibold flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <span className="flex-1">{formError}</span>
               <button
                 type="button"
                 onClick={() => setFormError(null)}
-                className="text-red-300 hover:text-white"
+                className="text-rose-600 dark:text-rose-300 hover:text-[var(--text-primary)] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
           {/* Quick Action Banner */}
-          <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-indigo-300 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
+          <div className="bg-indigo-500/8 border border-indigo-500/20 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0" />
               <span>
-                目前在途未到貨：<strong className="text-sky-300 font-mono">{status === 'completed' ? '0 (已結案)' : `${remainingOnOrder} 件`}</strong>
+                目前在途未到貨：<strong className="text-sky-700 dark:text-sky-300 font-mono tabular-nums">{status === 'completed' ? '0 (已結案)' : `${remainingOnOrder} 件`}</strong>
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {status !== 'completed' ? (
                 <>
                   <button
                     type="button"
                     onClick={handleQuickClose}
-                    className="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                    className="ds-btn bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                     title="將採購單標記結案，不再計入剩餘在途"
                   >
-                    ✅ 立即標記結案
+                    立即標記結案
                   </button>
                   <button
                     type="button"
                     onClick={handleQuickFullReceiveAndClose}
-                    className="px-3 py-1 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                    className="ds-btn bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/30"
                     title="將已到貨數量設為訂購數量並結案"
                   >
-                    📦 全數到貨並結案
+                    全數到貨並結案
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
                   onClick={handleQuickReopen}
-                  className="px-3 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                  className="ds-btn bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30"
                   title="將已結案的採購單重新轉為待到貨"
                 >
-                  🔁 重新開啟採購單
+                  重新開啟採購單
                 </button>
               )}
             </div>
@@ -299,16 +300,15 @@ export default function EditPurchaseOrderModal({
 
           {/* Form Fields: Vendor, Dates, Status */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Vendor */}
             <div>
-              <label className="text-xs text-slate-400 block mb-1">採購廠商</label>
+              <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">採購廠商</label>
               <select
                 value={vendorName}
                 onChange={(e) => {
                   setVendorName(e.target.value);
                   setVendorId(e.target.value);
                 }}
-                className="w-full bg-[#1e293b] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                className="ds-input"
               >
                 <option value="">-- 選擇廠商 --</option>
                 {allKnownVendors.map(v => (
@@ -319,29 +319,27 @@ export default function EditPurchaseOrderModal({
               </select>
             </div>
 
-            {/* Expected Delivery Date */}
             <div>
-              <label className="text-xs text-slate-400 block mb-1">預計到貨日</label>
+              <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">預計到貨日</label>
               <input
                 type="date"
                 value={expectedDate}
                 onChange={(e) => setExpectedDate(e.target.value)}
-                className="w-full bg-[#1e293b] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                className="ds-input font-mono"
               />
             </div>
 
-            {/* Status Select */}
             <div>
-              <label className="text-xs text-slate-400 block mb-1">採購單狀態</label>
+              <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">採購單狀態</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full bg-[#1e293b] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none font-bold"
+                className="ds-input font-semibold"
               >
-                <option value="pending" className="bg-slate-900 text-sky-400">待到貨 (未進貨)</option>
-                <option value="partial" className="bg-slate-900 text-amber-400">部分到貨</option>
-                <option value="completed" className="bg-slate-900 text-emerald-400">已結案 / 全部到齊</option>
-                <option value="cancelled" className="bg-slate-900 text-slate-400">已取消</option>
+                <option value="pending">待到貨 (未進貨)</option>
+                <option value="partial">部分到貨</option>
+                <option value="completed">已結案 / 全部到齊</option>
+                <option value="cancelled">已取消</option>
               </select>
             </div>
           </div>
@@ -349,42 +347,41 @@ export default function EditPurchaseOrderModal({
           {/* Note and Invoice/Document Number */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">採購備註</label>
+              <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">採購備註</label>
               <input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="例如: 預計分兩批進貨..."
-                className="w-full bg-[#1e293b] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                className="ds-input"
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-sky-400">單據號碼 / 發票號</label>
-                <span className="text-[10px] text-slate-400">儲存後自動同步至關聯交易紀錄</span>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-sky-700 dark:text-sky-400">單據號碼 / 發票號</label>
+                <span className="text-[11px] text-[var(--text-muted)]">儲存後同步至關聯交易</span>
               </div>
               <input
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="例如: INV-20260301-01 或 28472910"
-                className="w-full bg-[#1e293b] border border-sky-500/30 focus:border-sky-400 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                placeholder="例如: INV-20260301-01"
+                className="ds-input font-mono"
               />
             </div>
           </div>
 
           {/* Items Section */}
-          <div className="space-y-3 pt-2 border-t border-white/10">
+          <div className="space-y-3 pt-3 border-t border-[var(--border-hairline)]">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-300">
+              <h4 className="text-xs font-bold text-[var(--text-primary)]">
                 採購商品明細 ({items.length} 款)
               </h4>
             </div>
 
-            {/* Add product to PO */}
-            <div className="bg-white/[0.02] p-3 rounded-xl border border-white/5 space-y-2">
-              <label className="text-xs text-slate-400 block">新增商品至此採購單：</label>
+            <div className="ds-panel-elevated p-3 rounded-xl space-y-2">
+              <label className="text-xs font-medium text-[var(--text-secondary)] block">新增商品至此採購單：</label>
               <SearchableProductCombobox
                 value=""
                 products={products}
@@ -395,31 +392,31 @@ export default function EditPurchaseOrderModal({
             </div>
 
             {/* Items Table */}
-            <div className="overflow-x-auto border border-white/10 rounded-xl">
+            <div className="overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-white/5 text-slate-400 font-bold border-b border-white/10">
-                    <th className="py-2.5 px-3 min-w-[280px]">商品名稱</th>
-                    <th className="py-2.5 px-2 min-w-[150px]">規格</th>
+                  <tr className="bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] font-semibold border-b border-[var(--border-hairline)]">
+                    <th className="py-2.5 px-3 min-w-[240px]">商品名稱</th>
+                    <th className="py-2.5 px-2 min-w-[140px]">規格</th>
                     <th className="py-2.5 px-2 w-24 text-center">訂購量</th>
                     <th className="py-2.5 px-2 w-24 text-center">已到貨量</th>
                     <th className="py-2.5 px-2 w-24 text-center">單價</th>
                     <th className="py-2.5 px-2 text-right">小計</th>
-                    <th className="py-2.5 px-2 w-10 text-center">刪除</th>
+                    <th className="py-2.5 px-2 w-20 text-center">操作</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-[var(--border-hairline)]">
                   {items.map((item, idx) => (
-                    <tr key={item.item_id || item.product_id || idx} className="hover:bg-white/[0.02]">
-                      <td className="py-2 px-3 min-w-[280px]">
-                        <span className="font-bold text-white block break-words leading-snug" title={item.name || item.product_name}>
+                    <tr key={item.item_id || item.product_id || idx} className="hover:bg-[var(--bg-surface-hover)]">
+                      <td className="py-2 px-3 min-w-[240px]">
+                        <span className="font-semibold text-[var(--text-primary)] block break-words leading-snug" title={item.name || item.product_name}>
                           {item.name || item.product_name}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-500 block mt-0.5">
+                        <span className="font-mono text-[11px] text-[var(--text-muted)] block mt-0.5">
                           {item.product_id}
                         </span>
                       </td>
-                      <td className="py-2 px-2 min-w-[150px]">
+                      <td className="py-2 px-2 min-w-[140px]">
                         {(() => {
                           const catalogProd = products.find(p => p.product_id === item.product_id || (p.name && p.name.trim() === (item.name || item.product_name || '').trim()));
                           const isSpecRequired = Boolean(catalogProd?.specification && catalogProd.specification.trim());
@@ -430,17 +427,17 @@ export default function EditPurchaseOrderModal({
                               <input
                                 type="text"
                                 value={item.specification || ''}
-                                placeholder={isSpecRequired ? `必填！建檔規格: ${catalogProd!.specification}` : '規格 (選填)'}
+                                placeholder={isSpecRequired ? `必填: ${catalogProd!.specification}` : '規格 (選填)'}
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setItems(prev => prev.map((it, i) => i === idx ? { ...it, specification: val } : it));
                                 }}
-                                className={`w-full bg-[#1e293b] border rounded px-1.5 py-1 text-xs text-white transition-colors ${
-                                  isMissing ? 'border-amber-500 bg-amber-500/10 focus:ring-1 focus:ring-amber-500' : 'border-white/10'
+                                className={`w-full h-9 md:h-8 bg-[var(--bg-input)] border rounded-md px-2 text-sm md:text-xs text-[var(--text-primary)] transition-colors focus:outline-none ${
+                                  isMissing ? 'border-amber-500 bg-amber-500/10 focus:ring-1 focus:ring-amber-500' : 'border-[var(--border-hairline)] focus:border-sky-500'
                                 }`}
                               />
                               {isMissing && (
-                                <p className="text-[10px] text-amber-400 font-bold mt-1 flex items-center gap-1">
+                                <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1 flex items-center gap-1">
                                   <AlertCircle className="w-3 h-3 shrink-0" />
                                   <span>此商品建檔有規格，請填寫</span>
                                 </p>
@@ -458,7 +455,7 @@ export default function EditPurchaseOrderModal({
                             const val = Number(e.target.value) || 1;
                             setItems(prev => prev.map((it, i) => i === idx ? { ...it, ordered_quantity: val } : it));
                           }}
-                          className="w-16 bg-[#1e293b] border border-white/10 rounded px-1.5 py-1 text-xs text-center text-white font-bold"
+                          className="w-16 h-9 md:h-8 bg-[var(--bg-input)] border border-[var(--border-hairline)] rounded-md px-1.5 text-sm md:text-xs text-center text-[var(--text-primary)] font-mono tabular-nums font-semibold"
                         />
                       </td>
                       <td className="py-2 px-2 text-center">
@@ -470,7 +467,7 @@ export default function EditPurchaseOrderModal({
                             const val = Number(e.target.value) || 0;
                             setItems(prev => prev.map((it, i) => i === idx ? { ...it, received_quantity: val } : it));
                           }}
-                          className="w-16 bg-[#1e293b] border border-white/10 rounded px-1.5 py-1 text-xs text-center text-emerald-400 font-bold"
+                          className="w-16 h-9 md:h-8 bg-[var(--bg-input)] border border-[var(--border-hairline)] rounded-md px-1.5 text-sm md:text-xs text-center text-emerald-600 dark:text-emerald-400 font-mono tabular-nums font-semibold"
                         />
                       </td>
                       <td className="py-2 px-2 text-center">
@@ -482,10 +479,10 @@ export default function EditPurchaseOrderModal({
                             const val = Number(e.target.value) || 0;
                             setItems(prev => prev.map((it, i) => i === idx ? { ...it, cost_price: val } : it));
                           }}
-                          className="w-16 bg-[#1e293b] border border-white/10 rounded px-1.5 py-1 text-xs text-center text-white font-mono"
+                          className="w-16 h-9 md:h-8 bg-[var(--bg-input)] border border-[var(--border-hairline)] rounded-md px-1.5 text-sm md:text-xs text-center text-[var(--text-primary)] font-mono tabular-nums"
                         />
                       </td>
-                      <td className="py-2 px-2 text-right font-mono font-bold text-amber-300">
+                      <td className="py-2 px-2 text-right font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-300">
                         ${(item.ordered_quantity * item.cost_price).toLocaleString()}
                       </td>
                       <td className="py-2 px-2 text-center">
@@ -504,7 +501,7 @@ export default function EditPurchaseOrderModal({
                               next.splice(idx + 1, 0, copy);
                               setItems(next);
                             }}
-                            className="text-slate-400 hover:text-indigo-400 p-1 hover:bg-white/5 rounded transition-colors"
+                            className="ds-icon-btn text-[var(--text-muted)] hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-[var(--bg-surface-hover)]"
                             title="複製此品項為另一規格"
                           >
                             <Copy className="w-3.5 h-3.5" />
@@ -512,7 +509,7 @@ export default function EditPurchaseOrderModal({
                           <button
                             type="button"
                             onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}
-                            className="text-slate-500 hover:text-red-400 p-1 hover:bg-white/5 rounded transition-colors"
+                            className="ds-icon-btn text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-[var(--bg-surface-hover)]"
                             title="刪除"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -528,16 +525,16 @@ export default function EditPurchaseOrderModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 sm:p-5 border-t border-white/10 bg-white/[0.02] flex items-center justify-between">
-          <div className="text-xs text-slate-400">
-            預計總金額: <span className="text-sm font-mono font-bold text-amber-300">${totalCost.toLocaleString()}</span>
+        <div className="px-4 py-3 md:px-5 md:py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-safe">
+          <div className="text-xs text-[var(--text-secondary)]">
+            預計總金額：<span className="text-sm font-mono tabular-nums font-bold text-amber-600 dark:text-amber-300">${totalCost.toLocaleString()}</span>
           </div>
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              className="ds-btn ds-btn-secondary flex-1 sm:flex-none"
             >
               取消
             </button>
@@ -545,9 +542,9 @@ export default function EditPurchaseOrderModal({
               type="button"
               onClick={handleSubmit}
               disabled={isSaving}
-              className="flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold rounded-xl text-xs shadow-lg shadow-indigo-600/25 transition-all cursor-pointer disabled:opacity-50"
+              className="ds-btn bg-indigo-600 hover:bg-indigo-500 text-white flex-1 sm:flex-none"
             >
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4 md:w-3.5 md:h-3.5" />
               <span>{isSaving ? '儲存中...' : '儲存變更'}</span>
             </button>
           </div>

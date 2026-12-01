@@ -64,11 +64,13 @@ export function calculateSimilarity(s1: string, s2: string): number {
 export async function optimizeImageForUpload(imageSrc: string): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!imageSrc.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      if (!ctx) {
+      if (!ctx || !img.width || !img.height) {
         resolve(imageSrc);
         return;
       }
@@ -88,6 +90,9 @@ export async function optimizeImageForUpload(imageSrc: string): Promise<string> 
 
       canvas.width = w;
       canvas.height = h;
+      // Fill white background so transparent PNG/WebP screenshots don't turn black in JPEG
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       resolve(canvas.toDataURL('image/jpeg', 0.85));
     };

@@ -113,46 +113,46 @@ const SearchableProductPicker: React.FC<{
       <button
         type="button"
         onClick={() => setOpen(prev => !prev)}
-        className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-950 border border-white/15 hover:border-indigo-500/50 rounded-lg text-left text-xs text-white transition-colors min-h-[38px]"
+        className="w-full flex items-center justify-between gap-2 px-3 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-sky-500/50 rounded-xl md:rounded-lg text-left text-sm md:text-xs text-[var(--text-primary)] transition-colors min-h-[44px] md:min-h-[36px] cursor-pointer"
       >
         <span className="truncate">
           {selectedProduct ? (
             <>
-              <span className="font-mono text-indigo-300 mr-1.5">[{selectedProduct.product_id}]</span>
+              <span className="font-mono text-sky-700 dark:text-sky-300 mr-1.5">[{selectedProduct.product_id}]</span>
               <span className="font-semibold">{selectedProduct.name}</span>
             </>
           ) : (
-            <span className="text-slate-400">{placeholder}</span>
+            <span className="text-[var(--text-muted)]">{placeholder}</span>
           )}
         </span>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <ChevronDown className="w-4 h-4 md:w-3.5 md:h-3.5 text-[var(--text-muted)] shrink-0" />
       </button>
 
       {open && (
-        <div className="absolute z-40 mt-1 w-full min-w-[260px] bg-slate-900 border border-indigo-500/40 rounded-xl shadow-2xl overflow-hidden">
-          <div className="p-2 border-b border-white/10 bg-slate-950/70">
+        <div className="absolute z-40 mt-1 w-full min-w-[260px] bg-[var(--bg-surface)] border border-sky-500/40 rounded-xl shadow-[var(--shadow-modal)] overflow-hidden">
+          <div className="p-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)]">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
                 autoFocus
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="輸入關鍵字篩選商品..."
-                className="w-full pl-8 pr-7 py-1.5 bg-slate-900 border border-white/15 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="ds-input !pl-8 !pr-8"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
-          <div className="max-h-56 overflow-y-auto divide-y divide-white/5 custom-scrollbar">
+          <div className="max-h-60 overflow-y-auto divide-y divide-[var(--border-hairline)] custom-scrollbar">
             <button
               type="button"
               onClick={() => {
@@ -160,13 +160,13 @@ const SearchableProductPicker: React.FC<{
                 setOpen(false);
                 setQuery('');
               }}
-              className="w-full px-3 py-2 text-left text-xs text-amber-300 hover:bg-white/5 flex items-center justify-between"
+              className="w-full px-3 py-2.5 md:py-2 text-left text-xs text-amber-700 dark:text-amber-300 hover:bg-[var(--bg-surface-hover)] flex items-center justify-between cursor-pointer"
             >
               <span>自行輸入非系統商品</span>
               {!selectedProductId && <Check className="w-3.5 h-3.5" />}
             </button>
             {filteredProducts.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-slate-500">找不到符合的系統商品</div>
+              <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">找不到符合的系統商品</div>
             ) : (
               filteredProducts.map(p => (
                 <button
@@ -177,19 +177,21 @@ const SearchableProductPicker: React.FC<{
                     setOpen(false);
                     setQuery('');
                   }}
-                  className={`w-full px-3 py-2 text-left text-xs hover:bg-indigo-500/15 transition-colors flex items-center justify-between gap-2 ${
-                    p.product_id === selectedProductId ? 'bg-indigo-500/20 text-white' : 'text-slate-200'
+                  className={`w-full px-3 py-2.5 md:py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                    p.product_id === selectedProductId
+                      ? 'bg-sky-500/10 text-[var(--text-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)]'
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold truncate">{p.name}</p>
-                    <p className="text-[10px] font-mono text-slate-400 truncate">
+                    <p className="font-semibold text-[var(--text-primary)] truncate">{p.name}</p>
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                       {p.product_id}
                       {p.specification ? ` · 規格: ${p.specification}` : ''}
                     </p>
                   </div>
                   {p.product_id === selectedProductId && (
-                    <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   )}
                 </button>
               ))
@@ -216,7 +218,6 @@ export default function AddOnlineOrderModal({
   const [activeTab, setActiveTab] = useState<AddOrderTabMode>(initialTab);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Set of existing pending order IDs and historically shipped order IDs
   const existingOrderIdSet = useMemo(
     () =>
       new Set(
@@ -237,9 +238,7 @@ export default function AddOnlineOrderModal({
     [transactions]
   );
 
-  // ==========================================
   // TAB 1: Manual Order Creation State
-  // ==========================================
   const [manualOrderId, setManualOrderId] = useState('');
   const [manualPlatform, setManualPlatform] = useState('蝦皮購物');
   const [manualCustomPlatform, setManualCustomPlatform] = useState('');
@@ -261,9 +260,7 @@ export default function AddOnlineOrderModal({
     }
   ]);
 
-  // ==========================================
   // TAB 2: Excel / CSV Import State
-  // ==========================================
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -292,9 +289,7 @@ export default function AddOnlineOrderModal({
   const [excelDraftOrders, setExcelDraftOrders] = useState<DraftOnlineOrder[]>([]);
   const [excelOverwriteDup, setExcelOverwriteDup] = useState(false);
 
-  // ==========================================
   // TAB 3: Paste Detail Text Parsing State
-  // ==========================================
   const [pasteText, setPasteText] = useState('');
   const [pasteDefaultPlatform, setPasteDefaultPlatform] = useState('蝦皮購物');
   const [pasteDefaultDeadline, setPasteDefaultDeadline] = useState(() =>
@@ -304,7 +299,6 @@ export default function AddOnlineOrderModal({
   const [pasteDraftOrders, setPasteDraftOrders] = useState<DraftOnlineOrder[]>([]);
   const [pasteOverwriteDup, setPasteOverwriteDup] = useState(false);
 
-  // Reset / sync tab when reopened
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
@@ -314,7 +308,6 @@ export default function AddOnlineOrderModal({
     }
   }, [isOpen, initialTab]);
 
-  // Escape key closes modal
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -335,7 +328,6 @@ export default function AddOnlineOrderModal({
 
   if (!isOpen) return null;
 
-  // Helpers for Manual Tab
   const effectiveManualPlatform =
     manualPlatform === '__CUSTOM__' ? manualCustomPlatform.trim() || '官網自訂' : manualPlatform;
 
@@ -410,7 +402,6 @@ export default function AddOnlineOrderModal({
         { overwrite: manualOverwriteDup }
       );
       if (res.success && res.savedCount > 0) {
-        // Reset manual form for next entry
         setManualOrderId(generateAutoOrderId(1));
         setManualCustomer('');
         setManualTotalPrice('');
@@ -432,7 +423,6 @@ export default function AddOnlineOrderModal({
     }
   };
 
-  // Helpers for Excel / CSV Tab
   const loadSheetIntoPreview = (wb: XLSX.WorkBook, sheetName: string, presetOverride?: OrderPresetFormat) => {
     const ws = wb.Sheets[sheetName];
     if (!ws) return;
@@ -464,7 +454,6 @@ export default function AddOnlineOrderModal({
       const buffer = await file.arrayBuffer();
       let wb: XLSX.WorkBook;
       if (file.name.toLowerCase().endsWith('.csv')) {
-        // Try UTF-8 first; fallback to Big5 for Traditional Chinese e-commerce exports (Shopee/MOMO)
         const bytes = new Uint8Array(buffer);
         let text = '';
         try {
@@ -483,7 +472,6 @@ export default function AddOnlineOrderModal({
         return;
       }
 
-      // Auto-guess preset from file name or header keywords
       let nextPreset: OrderPresetFormat = excelPreset;
       const fname = file.name.toLowerCase();
       if (fname.includes('shopee') || fname.includes('蝦皮')) nextPreset = 'shopee';
@@ -580,7 +568,6 @@ export default function AddOnlineOrderModal({
     }
   };
 
-  // Helper to update item inside any DraftOnlineOrder list (Excel or Paste preview)
   const updateDraftListOrder = (
     setter: React.Dispatch<React.SetStateAction<DraftOnlineOrder[]>>,
     orderTempId: string,
@@ -623,7 +610,6 @@ export default function AddOnlineOrderModal({
     );
   };
 
-  // Helpers for Paste Text Tab
   const handleParseText = () => {
     if (!pasteText.trim()) {
       showToast('⚠️ 請先貼上訂單或明細文字');
@@ -654,10 +640,10 @@ export default function AddOnlineOrderModal({
     const selectedCount = drafts.filter(d => d.selected !== false).length;
     return (
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)] text-xs">
           <div className="flex items-center gap-3">
-            <span className="font-bold text-white">
-              解析結果預覽：<span className="font-mono tabular-nums text-indigo-300">{drafts.length}</span> 筆訂單
+            <span className="font-bold text-[var(--text-primary)]">
+              解析結果預覽：<span className="font-mono tabular-nums text-sky-700 dark:text-sky-300">{drafts.length}</span> 筆訂單
             </span>
             <button
               type="button"
@@ -665,12 +651,12 @@ export default function AddOnlineOrderModal({
                 const allSel = drafts.every(d => d.selected !== false);
                 setter(prev => prev.map(d => ({ ...d, selected: !allSel })));
               }}
-              className="text-indigo-400 hover:text-indigo-300 font-semibold underline"
+              className="text-sky-700 dark:text-sky-300 hover:underline font-semibold cursor-pointer min-h-[36px] md:min-h-0 px-1"
             >
               {drafts.every(d => d.selected !== false) ? '取消全選' : '全選'}
             </button>
           </div>
-          <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+          <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
             已勾選 {selectedCount} 筆待建立
           </span>
         </div>
@@ -686,37 +672,36 @@ export default function AddOnlineOrderModal({
                 key={ord.temp_id}
                 className={`rounded-xl border p-3.5 space-y-3 transition-colors ${
                   isSelected
-                    ? 'bg-slate-900/90 border-white/15'
-                    : 'bg-slate-950/60 border-white/5 opacity-60'
+                    ? 'bg-[var(--bg-surface-elevated)] border-[var(--border-hairline)]'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] opacity-55'
                 }`}
               >
-                {/* Order header editable row */}
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="checkbox"
                     checked={isSelected}
                     onChange={e => updateDraftListOrder(setter, ord.temp_id, { selected: e.target.checked })}
-                    className="w-4 h-4 accent-indigo-500 rounded cursor-pointer shrink-0"
+                    className="w-5 h-5 md:w-4 md:h-4 accent-sky-600 rounded cursor-pointer shrink-0"
                   />
                   <input
                     type="text"
                     value={ord.order_id}
                     onChange={e => updateDraftListOrder(setter, ord.temp_id, { order_id: e.target.value })}
-                    className="w-44 px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs font-mono font-bold text-white focus:border-indigo-400 outline-none"
+                    className="ds-input !w-44 font-mono font-bold"
                     placeholder="訂單編號"
                   />
                   <input
                     type="text"
                     value={ord.platform}
                     onChange={e => updateDraftListOrder(setter, ord.temp_id, { platform: e.target.value })}
-                    className="w-28 px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs text-slate-200 focus:border-indigo-400 outline-none"
+                    className="ds-input !w-28"
                     placeholder="來源平台"
                   />
                   <input
                     type="text"
                     value={ord.customer_name}
                     onChange={e => updateDraftListOrder(setter, ord.temp_id, { customer_name: e.target.value })}
-                    className="w-28 px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs text-slate-200 focus:border-indigo-400 outline-none"
+                    className="ds-input !w-28"
                     placeholder="買家"
                   />
                   <input
@@ -725,18 +710,18 @@ export default function AddOnlineOrderModal({
                     onChange={e =>
                       updateDraftListOrder(setter, ord.temp_id, { shipping_deadline: e.target.value })
                     }
-                    className="px-2 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs font-mono text-amber-300 focus:border-indigo-400 outline-none"
+                    className="ds-input !w-auto font-mono text-amber-700 dark:text-amber-300"
                     title="最晚出貨期限"
                   />
                   <input
                     type="text"
                     value={ord.shipping_method}
                     onChange={e => updateDraftListOrder(setter, ord.temp_id, { shipping_method: e.target.value })}
-                    className="w-28 px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs text-teal-300 focus:border-indigo-400 outline-none"
+                    className="ds-input !w-28 text-teal-700 dark:text-teal-300"
                     placeholder="物流方式"
                   />
                   <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-slate-400">$</span>
+                    <span className="text-xs text-[var(--text-muted)]">$</span>
                     <input
                       type="number"
                       min={0}
@@ -744,25 +729,24 @@ export default function AddOnlineOrderModal({
                       onChange={e =>
                         updateDraftListOrder(setter, ord.temp_id, { price: Number(e.target.value) || 0 })
                       }
-                      className="w-20 px-2 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-xs font-mono text-indigo-300 focus:border-indigo-400 outline-none"
+                      className="ds-input !w-24 font-mono tabular-nums"
                       placeholder="金額"
                     />
                   </div>
                   {(isDupPending || isDupShipped) && (
-                    <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 rounded">
+                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-md">
                       {isDupPending ? '看板已有同單號' : '歷史已出貨同單號'}
                     </span>
                   )}
                 </div>
 
-                {/* Items editable rows */}
-                <div className="space-y-2 pl-6">
+                <div className="space-y-2 sm:pl-6">
                   {ord.items.map(it => {
                     const specOpts = getProductSpecifications(it.product_id || it.product_name, products, stock);
                     return (
                       <div
                         key={it.temp_id}
-                        className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-950/70 border border-white/10 rounded-lg p-2 text-xs"
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-2.5 text-xs"
                       >
                         <div className="sm:col-span-5">
                           <SearchableProductPicker
@@ -797,7 +781,7 @@ export default function AddOnlineOrderModal({
                                   product_name: e.target.value
                                 })
                               }
-                              className="mt-1 w-full px-2.5 py-1 bg-slate-900 border border-amber-500/30 rounded text-[11px] text-amber-200 focus:outline-none"
+                              className="ds-input mt-1.5 border-amber-500/40"
                               placeholder="非系統品名（可直接修改）"
                             />
                           )}
@@ -812,7 +796,7 @@ export default function AddOnlineOrderModal({
                                   specification: e.target.value
                                 })
                               }
-                              className="w-full px-2 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs text-white outline-none focus:border-indigo-400"
+                              className="ds-input"
                             >
                               <option value="">(未指定規格)</option>
                               {specOpts.map(sp => (
@@ -831,13 +815,13 @@ export default function AddOnlineOrderModal({
                                 })
                               }
                               placeholder="規格 (選填)"
-                              className="w-full px-2.5 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs text-white outline-none focus:border-indigo-400"
+                              className="ds-input"
                             />
                           )}
                         </div>
 
-                        <div className="sm:col-span-2 flex items-center gap-1">
-                          <span className="text-[11px] text-slate-400 shrink-0">數量</span>
+                        <div className="sm:col-span-2 flex items-center gap-1.5">
+                          <span className="text-xs text-[var(--text-muted)] shrink-0">數量</span>
                           <input
                             type="number"
                             min={1}
@@ -847,16 +831,16 @@ export default function AddOnlineOrderModal({
                                 quantity: Math.max(1, parseInt(e.target.value, 10) || 1)
                               })
                             }
-                            className="w-full px-2 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs font-mono text-white text-center outline-none focus:border-indigo-400"
+                            className="ds-input font-mono text-center tabular-nums"
                           />
                         </div>
 
                         <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
                           <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${
+                            className={`text-[11px] px-2 py-0.5 rounded-md border font-semibold ${
                               it.is_matched
-                                ? 'bg-sky-500/10 text-sky-300 border-sky-500/25'
-                                : 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                                ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                                : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
                             }`}
                           >
                             {it.is_matched ? '已比對' : '未建檔'}
@@ -864,10 +848,10 @@ export default function AddOnlineOrderModal({
                           <button
                             type="button"
                             onClick={() => removeDraftListItem(setter, ord.temp_id, it.temp_id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                            className="ds-icon-btn text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10"
                             title="移除此品項列"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -883,17 +867,17 @@ export default function AddOnlineOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-5xl bg-[#0c1324] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="ds-modal-backdrop !z-[80]">
+      <div className="ds-modal-panel max-w-5xl">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 bg-slate-900/90 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+        <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 md:w-9 md:h-9 rounded-xl md:rounded-lg bg-sky-500/12 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
               <Plus className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-white">新增網路訂單</h2>
-              <p className="text-xs text-slate-400 hidden sm:block">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-[var(--text-primary)] truncate">新增網路訂單</h2>
+              <p className="text-xs text-[var(--text-muted)] hidden sm:block">
                 支援手動逐筆建立、上傳蝦皮/MOMO Excel 與 CSV、或貼上文字智慧拆解匯入
               </p>
             </div>
@@ -902,68 +886,65 @@ export default function AddOnlineOrderModal({
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center"
+            className="ds-icon-btn ds-btn-secondary"
+            aria-label="關閉視窗"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="px-4 sm:px-6 pt-3 pb-0 border-b border-white/10 bg-slate-900/50 flex items-center gap-1 overflow-x-auto shrink-0">
+        <div className="px-4 sm:px-6 pt-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center gap-1 overflow-x-auto shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('manual')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 ${
+            className={`px-4 py-3 md:py-2.5 text-sm md:text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'manual'
-                ? 'border-indigo-400 text-white bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                ? 'border-sky-600 dark:border-sky-400 text-[var(--text-primary)] bg-sky-500/8'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
             }`}
           >
-            <Edit3 className="w-3.5 h-3.5" />
+            <Edit3 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             <span>手動建立訂單</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('excel')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 ${
+            className={`px-4 py-3 md:py-2.5 text-sm md:text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'excel'
-                ? 'border-indigo-400 text-white bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                ? 'border-sky-600 dark:border-sky-400 text-[var(--text-primary)] bg-sky-500/8'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
             }`}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <FileSpreadsheet className="w-4 h-4 md:w-3.5 md:h-3.5" />
             <span>上傳電商 Excel / CSV</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('paste')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 ${
+            className={`px-4 py-3 md:py-2.5 text-sm md:text-xs font-bold border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'paste'
-                ? 'border-indigo-400 text-white bg-indigo-500/10'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                ? 'border-sky-600 dark:border-sky-400 text-[var(--text-primary)] bg-sky-500/8'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
             }`}
           >
-            <Clipboard className="w-3.5 h-3.5" />
+            <Clipboard className="w-4 h-4 md:w-3.5 md:h-3.5" />
             <span>貼上明細文字解析</span>
           </button>
         </div>
 
         {/* Tab Body */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5 custom-scrollbar">
-          {/* ========================================== */}
-          {/* TAB 1: Manual Order Creation               */}
-          {/* ========================================== */}
           {activeTab === 'manual' && (
             <div className="space-y-5">
-              {/* Order Header Grid */}
-              <div className="bg-slate-900/70 border border-white/10 rounded-xl p-4 space-y-4">
-                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">訂單基本資料</h3>
+              <div className="ds-panel-elevated rounded-xl p-4 space-y-4">
+                <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">訂單基本資料</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">
-                      訂單編號 <span className="text-rose-400">*</span>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1.5">
+                      訂單編號 <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
@@ -971,27 +952,27 @@ export default function AddOnlineOrderModal({
                         value={manualOrderId}
                         onChange={e => setManualOrderId(e.target.value)}
                         placeholder="例：241130ABC1234"
-                        className="flex-1 min-w-0 px-3 py-2 bg-slate-950 border border-white/15 rounded-lg font-mono font-bold text-white focus:outline-none focus:border-indigo-400"
+                        className="ds-input flex-1 min-w-0 font-mono font-bold"
                       />
                       <button
                         type="button"
                         onClick={() => setManualOrderId(generateAutoOrderId(1))}
-                        className="px-2.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-slate-300 shrink-0"
+                        className="ds-btn ds-btn-secondary !px-3"
                         title="重新產生本地單號"
                       >
                         自動單號
                       </button>
                     </div>
                     {(isManualOrderIdDup || isManualOrderIdShipped) && (
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-2 py-1">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
                         <span>{isManualOrderIdDup ? '看板已有相同單號' : '歷史出貨已有此單號'}</span>
                         {isManualOrderIdDup && (
-                          <label className="flex items-center gap-1 cursor-pointer">
+                          <label className="flex items-center gap-1.5 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={manualOverwriteDup}
                               onChange={e => setManualOverwriteDup(e.target.checked)}
-                              className="accent-amber-400"
+                              className="accent-amber-500"
                             />
                             <span>覆寫更新</span>
                           </label>
@@ -1001,11 +982,11 @@ export default function AddOnlineOrderModal({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">來源平台</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1.5">來源平台</label>
                     <select
                       value={manualPlatform}
                       onChange={e => setManualPlatform(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-950 border border-white/15 rounded-lg text-white focus:outline-none focus:border-indigo-400"
+                      className="ds-input"
                     >
                       {COMMON_PLATFORMS.map(p => (
                         <option key={p} value={p}>
@@ -1020,42 +1001,42 @@ export default function AddOnlineOrderModal({
                         value={manualCustomPlatform}
                         onChange={e => setManualCustomPlatform(e.target.value)}
                         placeholder="輸入自訂平台..."
-                        className="mt-1.5 w-full px-3 py-1.5 bg-slate-950 border border-indigo-500/40 rounded-lg text-white focus:outline-none"
+                        className="ds-input mt-2"
                       />
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">買家 / 收件人</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1.5">買家 / 收件人</label>
                     <input
                       type="text"
                       value={manualCustomer}
                       onChange={e => setManualCustomer(e.target.value)}
                       placeholder="買家帳號或收件人姓名"
-                      className="w-full px-3 py-2 bg-slate-950 border border-white/15 rounded-lg text-white focus:outline-none focus:border-indigo-400"
+                      className="ds-input"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">最晚出貨期限</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1.5">最晚出貨期限</label>
                     <div className="flex gap-1.5">
                       <input
                         type="date"
                         value={manualDeadline}
                         onChange={e => setManualDeadline(e.target.value)}
-                        className="flex-1 min-w-0 px-3 py-2 bg-slate-950 border border-white/15 rounded-lg font-mono text-amber-300 focus:outline-none focus:border-indigo-400"
+                        className="ds-input flex-1 min-w-0 font-mono text-amber-700 dark:text-amber-300"
                       />
                       <button
                         type="button"
                         onClick={() => setManualDeadline(format(new Date(), 'yyyy-MM-dd'))}
-                        className="px-2 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-slate-300"
+                        className="ds-btn ds-btn-secondary !px-2.5"
                       >
                         今天
                       </button>
                       <button
                         type="button"
                         onClick={() => setManualDeadline(format(addDays(new Date(), 2), 'yyyy-MM-dd'))}
-                        className="px-2 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-[11px] text-slate-300"
+                        className="ds-btn ds-btn-secondary !px-2.5"
                       >
                         +2天
                       </button>
@@ -1063,13 +1044,13 @@ export default function AddOnlineOrderModal({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">物流方式</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1.5">物流方式</label>
                     <input
                       list="manual-shipping-list"
                       value={manualShipping}
                       onChange={e => setManualShipping(e.target.value)}
                       placeholder="選擇或輸入物流..."
-                      className="w-full px-3 py-2 bg-slate-950 border border-white/15 rounded-lg text-teal-300 focus:outline-none focus:border-indigo-400"
+                      className="ds-input text-teal-700 dark:text-teal-300"
                     />
                     <datalist id="manual-shipping-list">
                       {COMMON_SHIPPING_METHODS.map(m => (
@@ -1080,11 +1061,11 @@ export default function AddOnlineOrderModal({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">訂單狀態</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1.5">訂單狀態</label>
                       <select
                         value={manualOrderStatus}
                         onChange={e => setManualOrderStatus(e.target.value)}
-                        className="w-full px-2.5 py-2 bg-slate-950 border border-white/15 rounded-lg text-white focus:outline-none focus:border-indigo-400"
+                        className="ds-input"
                       >
                         <option value="AUTO">自動依期限判斷</option>
                         <option value="待出貨">待出貨</option>
@@ -1094,24 +1075,23 @@ export default function AddOnlineOrderModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">訂單成交金額</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1.5">訂單成交金額</label>
                       <input
                         type="number"
                         min={0}
                         value={manualTotalPrice}
                         onChange={e => setManualTotalPrice(e.target.value)}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 bg-slate-950 border border-white/15 rounded-lg font-mono text-indigo-300 focus:outline-none focus:border-indigo-400"
+                        className="ds-input font-mono tabular-nums"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Order Items Editor */}
-              <div className="bg-slate-900/70 border border-white/10 rounded-xl p-4 space-y-3">
+              <div className="ds-panel-elevated rounded-xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                     訂購商品明細 ({manualItems.length})
                   </h3>
                   <button
@@ -1130,9 +1110,9 @@ export default function AddOnlineOrderModal({
                         }
                       ])
                     }
-                    className="px-3 py-1.5 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-300 rounded-lg text-xs font-bold flex items-center gap-1.5"
+                    className="ds-btn bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/30 text-sky-700 dark:text-sky-300"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
                     <span>加入一筆商品</span>
                   </button>
                 </div>
@@ -1159,11 +1139,11 @@ export default function AddOnlineOrderModal({
                     return (
                       <div
                         key={it.temp_id}
-                        className="bg-slate-950/70 border border-white/10 rounded-xl p-3 space-y-2 text-xs"
+                        className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-3 space-y-2 text-xs"
                       >
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
                           <div className="md:col-span-5 space-y-1.5">
-                            <label className="text-[10px] text-slate-400 block">
+                            <label className="text-[11px] text-[var(--text-muted)] block">
                               系統商品搜尋 #{idx + 1}
                             </label>
                             <SearchableProductPicker
@@ -1183,13 +1163,13 @@ export default function AddOnlineOrderModal({
                                   )
                                 }
                                 placeholder="或直接輸入非系統商品名稱..."
-                                className="w-full px-3 py-1.5 bg-slate-900 border border-amber-500/30 rounded-lg text-xs text-amber-200 placeholder-slate-500 focus:outline-none"
+                                className="ds-input border-amber-500/40"
                               />
                             )}
                           </div>
 
                           <div className="md:col-span-3">
-                            <label className="text-[10px] text-slate-400 block mb-1.5">規格</label>
+                            <label className="text-[11px] text-[var(--text-muted)] block mb-1.5">規格</label>
                             {specOpts.length > 0 ? (
                               <select
                                 value={it.specification}
@@ -1200,7 +1180,7 @@ export default function AddOnlineOrderModal({
                                     )
                                   )
                                 }
-                                className="w-full px-2.5 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs text-white outline-none focus:border-indigo-400 min-h-[38px]"
+                                className="ds-input"
                               >
                                 <option value="">(未指定規格)</option>
                                 {specOpts.map(sp => (
@@ -1221,13 +1201,13 @@ export default function AddOnlineOrderModal({
                                   )
                                 }
                                 placeholder="規格 (選填)"
-                                className="w-full px-3 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs text-white outline-none focus:border-indigo-400 min-h-[38px]"
+                                className="ds-input"
                               />
                             )}
                           </div>
 
                           <div className="md:col-span-2">
-                            <label className="text-[10px] text-slate-400 block mb-1.5">數量</label>
+                            <label className="text-[11px] text-[var(--text-muted)] block mb-1.5">數量</label>
                             <input
                               type="number"
                               min={1}
@@ -1241,22 +1221,24 @@ export default function AddOnlineOrderModal({
                                   )
                                 )
                               }
-                              className="w-full px-3 py-2 bg-slate-900 border border-white/15 rounded-lg text-xs font-mono text-white text-center outline-none focus:border-indigo-400 min-h-[38px]"
+                              className="ds-input font-mono text-center tabular-nums"
                             />
                           </div>
 
-                          <div className="md:col-span-2 flex items-end justify-between md:justify-end gap-2 md:pt-5">
+                          <div className="md:col-span-2 flex items-center justify-between md:justify-end gap-2 md:pt-6">
                             {inv && inv.product && (
                               <div className="text-right font-mono tabular-nums text-[11px]">
                                 <span
                                   className={
-                                    inv.validStock >= it.quantity ? 'text-emerald-400' : 'text-rose-400 font-bold'
+                                    inv.validStock >= it.quantity
+                                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                      : 'text-rose-700 dark:text-rose-400 font-bold'
                                   }
                                 >
                                   現貨 {inv.validStock}
                                 </span>
                                 {inv.onOrderQty > 0 && (
-                                  <span className="block text-[10px] text-amber-300">
+                                  <span className="block text-[10px] text-amber-700 dark:text-amber-300">
                                     在途 +{inv.onOrderQty}
                                   </span>
                                 )}
@@ -1268,7 +1250,7 @@ export default function AddOnlineOrderModal({
                                 onClick={() =>
                                   setManualItems(prev => prev.filter((_, i) => i !== idx))
                                 }
-                                className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg border border-white/5 transition-colors"
+                                className="ds-icon-btn ds-btn-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10"
                                 title="刪除此商品列"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1284,15 +1266,11 @@ export default function AddOnlineOrderModal({
             </div>
           )}
 
-          {/* ========================================== */}
-          {/* TAB 2: Excel / CSV Upload                  */}
-          {/* ========================================== */}
           {activeTab === 'excel' && (
             <div className="space-y-4">
-              {/* Preset Selector & File Upload Bar */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-5 bg-slate-900/70 border border-white/10 rounded-xl p-3.5 space-y-2.5">
-                  <span className="text-[11px] font-bold text-slate-300 block">
+                <div className="lg:col-span-5 ds-panel-elevated rounded-xl p-3.5 space-y-2.5">
+                  <span className="text-xs font-bold text-[var(--text-secondary)] block">
                     1. 選擇電商報表格式預設（可切換重新對應）
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-xs">
@@ -1306,10 +1284,10 @@ export default function AddOnlineOrderModal({
                         key={opt.id}
                         type="button"
                         onClick={() => handlePresetChange(opt.id as OrderPresetFormat)}
-                        className={`px-3 py-2 rounded-lg border font-semibold text-left transition-colors ${
+                        className={`min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-xl md:rounded-lg border font-semibold text-left transition-colors cursor-pointer ${
                           excelPreset === opt.id
-                            ? 'bg-indigo-500/20 border-indigo-400 text-white'
-                            : 'bg-slate-950/70 border-white/10 text-slate-400 hover:text-white'
+                            ? 'bg-sky-500/15 border-sky-500/50 text-sky-700 dark:text-sky-300'
+                            : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {opt.label}
@@ -1333,8 +1311,8 @@ export default function AddOnlineOrderModal({
                   onClick={() => fileInputRef.current?.click()}
                   className={`lg:col-span-7 border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors min-h-[120px] ${
                     isDragging
-                      ? 'border-indigo-400 bg-indigo-500/10'
-                      : 'border-white/15 hover:border-indigo-400/60 bg-slate-900/40'
+                      ? 'border-sky-500 bg-sky-500/10'
+                      : 'border-[var(--border-strong)] hover:border-sky-500/60 bg-[var(--bg-surface-elevated)]'
                   }`}
                 >
                   <input
@@ -1348,20 +1326,20 @@ export default function AddOnlineOrderModal({
                       e.target.value = '';
                     }}
                   />
-                  <Upload className="w-6 h-6 text-indigo-400 mb-1.5" />
+                  <Upload className="w-6 h-6 text-sky-600 dark:text-sky-400 mb-1.5" />
                   {uploadedFileName ? (
                     <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-white">{uploadedFileName}</p>
-                      <p className="text-[11px] text-emerald-400">
+                      <p className="text-xs font-bold text-[var(--text-primary)]">{uploadedFileName}</p>
+                      <p className="text-xs text-emerald-700 dark:text-emerald-400">
                         已載入 {rawRows.length} 列 · 點擊或拖曳可更換檔案
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-slate-200">
+                      <p className="text-xs font-bold text-[var(--text-primary)]">
                         點擊選擇或拖曳電商訂單 Excel (.xlsx/.xls) / CSV 至此
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-xs text-[var(--text-muted)]">
                         自動相容 UTF-8 與 Big5 編碼，同訂單編號多品項將自動合併
                       </p>
                     </div>
@@ -1369,18 +1347,17 @@ export default function AddOnlineOrderModal({
                 </div>
               </div>
 
-              {/* Sheet & Manual Column Mapping Controls */}
               {rawRows.length > 0 && (
-                <div className="bg-slate-900/70 border border-white/10 rounded-xl p-3.5 space-y-3 text-xs">
+                <div className="ds-panel-elevated rounded-xl p-3.5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3 flex-wrap">
                       {sheetNames.length > 1 && workbook && (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-400">工作表:</span>
+                          <span className="text-[var(--text-muted)]">工作表:</span>
                           <select
                             value={selectedSheet}
                             onChange={e => loadSheetIntoPreview(workbook, e.target.value)}
-                            className="bg-slate-950 border border-white/15 rounded-lg px-2.5 py-1 text-white"
+                            className="ds-input !w-auto"
                           >
                             {sheetNames.map(s => (
                               <option key={s} value={s}>
@@ -1393,7 +1370,7 @@ export default function AddOnlineOrderModal({
                       <button
                         type="button"
                         onClick={() => setShowColumnMapper(prev => !prev)}
-                        className="px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/15 rounded-lg font-semibold text-indigo-300 flex items-center gap-1.5"
+                        className="ds-btn ds-btn-secondary text-sky-700 dark:text-sky-300"
                       >
                         <Layers className="w-3.5 h-3.5" />
                         <span>手動調整欄位對應</span>
@@ -1405,21 +1382,21 @@ export default function AddOnlineOrderModal({
                       </button>
                     </div>
 
-                    <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                    <label className="flex items-center gap-2 text-[var(--text-secondary)] cursor-pointer min-h-[36px]">
                       <input
                         type="checkbox"
                         checked={excelOverwriteDup}
                         onChange={e => setExcelOverwriteDup(e.target.checked)}
-                        className="accent-indigo-500"
+                        className="w-4 h-4 accent-sky-600"
                       />
                       <span>遇到相同訂單編號時覆寫更新（未勾選則略過重複）</span>
                     </label>
                   </div>
 
                   {showColumnMapper && (
-                    <div className="pt-3 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                    <div className="pt-3 border-t border-[var(--border-hairline)] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">資料起始列 (1起算)</label>
+                        <label className="block text-[11px] text-[var(--text-muted)] mb-1">資料起始列 (1起算)</label>
                         <input
                           type="number"
                           min={1}
@@ -1429,7 +1406,7 @@ export default function AddOnlineOrderModal({
                               startRowIndex: Math.max(0, (parseInt(e.target.value, 10) || 2) - 1)
                             })
                           }
-                          className="w-full px-2 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-white font-mono"
+                          className="ds-input font-mono"
                         />
                       </div>
                       {(
@@ -1448,13 +1425,13 @@ export default function AddOnlineOrderModal({
                         ] as const
                       ).map(field => (
                         <div key={field.key}>
-                          <label className="block text-[10px] text-slate-400 mb-1">{field.label}</label>
+                          <label className="block text-[11px] text-[var(--text-muted)] mb-1">{field.label}</label>
                           <select
                             value={colMapping[field.key]}
                             onChange={e =>
                               updateExcelColMapping({ [field.key]: parseInt(e.target.value, 10) })
                             }
-                            className="w-full px-2 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-white text-[11px]"
+                            className="ds-input"
                           >
                             <option value={-1}>(未對應)</option>
                             {headerOptions.map(opt => (
@@ -1473,51 +1450,45 @@ export default function AddOnlineOrderModal({
               {excelDraftOrders.length > 0 ? (
                 renderDraftPreviewList(excelDraftOrders, setExcelDraftOrders)
               ) : uploadedFileName ? (
-                <div className="p-6 text-center bg-slate-900/50 border border-amber-500/30 rounded-xl text-xs text-amber-300 space-y-1">
-                  <AlertTriangle className="w-6 h-6 mx-auto text-amber-400" />
+                <div className="p-6 text-center bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-700 dark:text-amber-300 space-y-1">
+                  <AlertTriangle className="w-6 h-6 mx-auto text-amber-600 dark:text-amber-400" />
                   <p className="font-bold">目前對應設定未解析出任何訂單品項</p>
-                  <p className="text-slate-400">請點擊上方「手動調整欄位對應」指定商品名稱與數量欄位</p>
+                  <p className="text-[var(--text-secondary)]">請點擊上方「手動調整欄位對應」指定商品名稱與數量欄位</p>
                 </div>
               ) : null}
             </div>
           )}
 
-          {/* ========================================== */}
-          {/* TAB 3: Paste Detail Text Parsing           */}
-          {/* ========================================== */}
           {activeTab === 'paste' && (
             <div className="space-y-4">
-              {/* Batch Default Values Bar */}
-              <div className="bg-slate-900/70 border border-white/10 rounded-xl p-3.5 space-y-2.5 text-xs">
+              <div className="ds-panel-elevated rounded-xl p-3.5 space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-slate-300">
+                  <span className="text-xs font-bold text-[var(--text-secondary)]">
                     預設補齊資訊（當貼上文字未包含平台、期限或物流時自動套用）
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPasteText(
-                          `訂單編號：241130SP001\n平台：蝦皮購物\n買家：王小明\n最晚出貨期限：${format(
-                            addDays(new Date(), 2),
-                            'yyyy-MM-dd'
-                          )}\n物流：7-ELEVEN\n金額：1280\nJUMP將門 T3 觸控式防水手套 【M】 *2\n經典安全帽防雨罩 【黑色】 x1\n---\n訂單編號：241130MM002\n平台：MOMO購物網\n買家：陳雅婷\n物流：宅配\nKOLIN歌林 烤麵包機 KT-SD2373 【摩卡灰】 1個`
-                        )
-                      }
-                      className="px-2.5 py-1 bg-white/5 hover:bg-white/10 border border-white/10 rounded text-[11px] text-indigo-300"
-                    >
-                      填入多筆訂單範例
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPasteText(
+                        `訂單編號：241130SP001\n平台：蝦皮購物\n買家：王小明\n最晚出貨期限：${format(
+                          addDays(new Date(), 2),
+                          'yyyy-MM-dd'
+                        )}\n物流：7-ELEVEN\n金額：1280\nJUMP將門 T3 觸控式防水手套 【M】 *2\n經典安全帽防雨罩 【黑色】 x1\n---\n訂單編號：241130MM002\n平台：MOMO購物網\n買家：陳雅婷\n物流：宅配\nKOLIN歌林 烤麵包機 KT-SD2373 【摩卡灰】 1個`
+                      )
+                    }
+                    className="ds-btn ds-btn-secondary text-sky-700 dark:text-sky-300"
+                  >
+                    填入多筆訂單範例
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">預設來源平台</label>
+                    <label className="block text-[11px] text-[var(--text-muted)] mb-1">預設來源平台</label>
                     <select
                       value={pasteDefaultPlatform}
                       onChange={e => setPasteDefaultPlatform(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-white"
+                      className="ds-input"
                     >
                       {COMMON_PLATFORMS.map(p => (
                         <option key={p} value={p}>
@@ -1527,21 +1498,21 @@ export default function AddOnlineOrderModal({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">預設最晚出貨期限</label>
+                    <label className="block text-[11px] text-[var(--text-muted)] mb-1">預設最晚出貨期限</label>
                     <input
                       type="date"
                       value={pasteDefaultDeadline}
                       onChange={e => setPasteDefaultDeadline(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg font-mono text-amber-300"
+                      className="ds-input font-mono text-amber-700 dark:text-amber-300"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">預設物流方式</label>
+                    <label className="block text-[11px] text-[var(--text-muted)] mb-1">預設物流方式</label>
                     <input
                       list="paste-shipping-list"
                       value={pasteDefaultShipping}
                       onChange={e => setPasteDefaultShipping(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-white/15 rounded-lg text-teal-300"
+                      className="ds-input text-teal-700 dark:text-teal-300"
                     />
                     <datalist id="paste-shipping-list">
                       {COMMON_SHIPPING_METHODS.map(m => (
@@ -1552,22 +1523,21 @@ export default function AddOnlineOrderModal({
                 </div>
               </div>
 
-              {/* Paste Text Area */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <textarea
                   rows={6}
                   value={pasteText}
                   onChange={e => setPasteText(e.target.value)}
                   placeholder={`請在此貼上單筆或多筆訂單明細文字（亦支援從 Excel 直接複製含表頭的多列儲存格貼上）...\n\n多筆訂單可用「---」或「訂單編號：...」自動分段`}
-                  className="w-full p-3.5 bg-slate-950 border border-white/15 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 leading-relaxed"
+                  className="ds-textarea font-mono leading-relaxed"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer min-h-[36px]">
                     <input
                       type="checkbox"
                       checked={pasteOverwriteDup}
                       onChange={e => setPasteOverwriteDup(e.target.checked)}
-                      className="accent-indigo-500"
+                      className="w-4 h-4 accent-sky-600"
                     />
                     <span>遇到相同訂單編號時覆寫更新</span>
                   </label>
@@ -1579,7 +1549,7 @@ export default function AddOnlineOrderModal({
                           setPasteText('');
                           setPasteDraftOrders([]);
                         }}
-                        className="px-3 py-2 text-xs text-slate-400 hover:text-white bg-white/5 rounded-lg"
+                        className="ds-btn ds-btn-secondary"
                       >
                         清空文字
                       </button>
@@ -1587,9 +1557,9 @@ export default function AddOnlineOrderModal({
                     <button
                       type="button"
                       onClick={handleParseText}
-                      className="px-4 py-2 bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-extrabold text-xs rounded-lg flex items-center gap-1.5 transition-colors"
+                      className="ds-btn ds-btn-primary"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Sparkles className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       <span>解析明細文字</span>
                     </button>
                   </div>
@@ -1602,12 +1572,12 @@ export default function AddOnlineOrderModal({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3.5 border-t border-white/10 bg-slate-900/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] flex flex-wrap items-center justify-between gap-3 shrink-0 pb-safe">
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg min-h-[40px]"
+            className="ds-btn ds-btn-secondary"
           >
             取消
           </button>
@@ -1617,11 +1587,11 @@ export default function AddOnlineOrderModal({
               type="button"
               disabled={isSaving}
               onClick={handleSaveManualOrder}
-              className="px-5 py-2 bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-black text-xs rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 min-h-[40px]"
+              className="ds-btn ds-btn-primary"
             >
               {isSaving ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>儲存建單中...</span>
                 </>
               ) : (
@@ -1644,11 +1614,11 @@ export default function AddOnlineOrderModal({
                   setExcelDraftOrders([]);
                 })
               }
-              className="px-5 py-2 bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-black text-xs rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 min-h-[40px]"
+              className="ds-btn ds-btn-primary"
             >
               {isSaving ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>批次匯入中...</span>
                 </>
               ) : (
@@ -1672,11 +1642,11 @@ export default function AddOnlineOrderModal({
                   setPasteDraftOrders([]);
                 })
               }
-              className="px-5 py-2 bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-black text-xs rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 min-h-[40px]"
+              className="ds-btn ds-btn-primary"
             >
               {isSaving ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>批次建立中...</span>
                 </>
               ) : (

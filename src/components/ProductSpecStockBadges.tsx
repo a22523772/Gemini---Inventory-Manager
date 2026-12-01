@@ -122,6 +122,8 @@ export function computeProductSpecBreakdown(
 interface ProductSpecStockBadgesProps {
   product?: Product;
   productId?: string;
+  stockEntries?: Stock[];
+  precomputedBreakdown?: SpecStockItem[];
   className?: string;
   maxDisplay?: number;
   size?: 'xs' | 'sm';
@@ -131,6 +133,8 @@ interface ProductSpecStockBadgesProps {
 export default function ProductSpecStockBadges({
   product: propProduct,
   productId,
+  stockEntries,
+  precomputedBreakdown,
   className = '',
   maxDisplay = 6,
   size = 'xs',
@@ -157,7 +161,9 @@ export default function ProductSpecStockBadges({
 
   if (!targetProduct) return null;
 
-  const breakdown = computeProductSpecBreakdown(targetProduct, stock);
+  const breakdown =
+    precomputedBreakdown ??
+    computeProductSpecBreakdown(targetProduct, stockEntries ?? stock);
   if (breakdown.length === 0) return null;
 
   // Requirement 3: 只有單一規格的商品，不用展開顯示規格。
@@ -185,10 +191,10 @@ export default function ProductSpecStockBadges({
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {showTotalSummary && (
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-bold ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono tabular-nums font-semibold ${
             totalStock > 0
-              ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-              : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+              ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25'
+              : 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25'
           } ${isXs ? 'text-[11px]' : 'text-xs'}`}
         >
           <span>總庫存:</span>
@@ -201,15 +207,13 @@ export default function ProductSpecStockBadges({
           return (
             <span
               key={`${item.spec}_${idx}`}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.02] border border-white/5 text-slate-500 transition-colors select-none ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] transition-colors select-none ${
                 isXs ? 'text-[11px]' : 'text-xs'
               }`}
               title={`${item.spec} 目前無庫存 (0)`}
             >
               <span className="truncate max-w-[120px]">{item.spec}</span>
-              <span className="font-mono tabular-nums text-slate-500 font-bold">
-                0
-              </span>
+              <span className="font-mono tabular-nums font-semibold">0</span>
             </span>
           );
         }
@@ -217,15 +221,15 @@ export default function ProductSpecStockBadges({
         return (
           <span
             key={`${item.spec}_${idx}`}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-200 transition-colors ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--text-primary)] transition-colors ${
               isXs ? 'text-[11px]' : 'text-xs'
             }`}
             title={`${item.spec} 現有庫存: ${item.quantity}`}
           >
-            <span className="truncate max-w-[120px] text-slate-300">
+            <span className="truncate max-w-[120px] text-[var(--text-secondary)]">
               {item.spec}
             </span>
-            <span className="font-mono tabular-nums font-bold text-sky-400">
+            <span className="font-mono tabular-nums font-semibold text-sky-600 dark:text-sky-400">
               {item.quantity}
             </span>
           </span>
@@ -239,7 +243,7 @@ export default function ProductSpecStockBadges({
             e.stopPropagation();
             setExpanded(!expanded);
           }}
-          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 text-[10px] font-bold border border-white/5 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[11px] font-semibold border border-[var(--border-hairline)] transition-colors cursor-pointer"
         >
           <span>{expanded ? '收合' : `+${breakdown.length - maxDisplay} 規格`}</span>
           {expanded ? (
