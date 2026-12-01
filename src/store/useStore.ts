@@ -6419,17 +6419,33 @@ export const useStore = create<AppState>((set, get) => ({
             error: '目前部署的 Google Apps Script 尚未支援單據上傳（請至「後端代碼與文件」複製最新腳本並重新部署為新版本）'
           };
         }
+        if (/DriveApp|Specified permissions|You do not have permission|權限/i.test(rawErr)) {
+          return {
+            success: false,
+            error: 'Apps Script 尚未授權「Google 雲端硬碟 (Drive)」權限（請至 Apps Script 編輯器授權後重新部署為新版本）'
+          };
+        }
+        if (/Unauthorized/i.test(rawErr)) {
+          return {
+            success: false,
+            error: 'Apps Script API 存取保護金鑰驗證失敗，請確認「設定與同步」中的存取金鑰設定'
+          };
+        }
         return { success: false, error: rawErr || '雲端硬碟未回傳有效連結' };
       }
       return { success: false, error: `圖片上傳伺服器回應異常 (HTTP ${res.status})` };
     } catch (err: any) {
       console.warn("Upload image to drive failed:", err);
       const isTimeout = err?.name === 'AbortError';
+      const msg = String(err?.message || '');
+      const isNetworkBlocked = /Failed to fetch|NetworkError|Load failed/i.test(msg);
       return {
         success: false,
         error: isTimeout
           ? '單據圖片上傳逾時（請檢查網路連線，或減少單次上傳照片尺寸/張數後重試）'
-          : (err?.message || '網路異常，無法上傳單據圖片至 Google Drive')
+          : isNetworkBlocked
+            ? '無法連線至 Google Apps Script 圖片上傳端點（請確認網路連線、部署權限為「所有人」，或已更新部署最新版腳本）'
+            : (msg || '網路異常，無法上傳單據圖片至 Google Drive')
       };
     }
   },

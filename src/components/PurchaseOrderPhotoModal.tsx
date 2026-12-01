@@ -4,7 +4,7 @@ import {
   X, Camera, Upload, Trash2, ExternalLink, Image as ImageIcon, 
   Check, Loader2, Plus, AlertCircle, Eye, RefreshCw, ZoomIn
 } from 'lucide-react';
-import { optimizeImageForUpload } from '../lib/localOcrEngine';
+import { optimizeImageForUpload, compressImageForSheetCell } from '../lib/localOcrEngine';
 
 interface PurchaseOrderPhotoModalProps {
   po: PurchaseOrder | null;
@@ -36,6 +36,7 @@ export default function PurchaseOrderPhotoModal({
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +55,7 @@ export default function PurchaseOrderPhotoModal({
       setConfirmClearAll(false);
       setIsDragOver(false);
       setBrokenUrls({});
+      setUploadError(null);
     }
   }, [isOpen, po?.po_id]);
 
@@ -108,6 +110,7 @@ export default function PurchaseOrderPhotoModal({
       setNewImageFiles(prev => [...prev, ...validImageFiles]);
       setNewImagePreviews(prev => [...prev, ...newUrls]);
       setConfirmClearAll(false);
+      setUploadError(null);
       showToast(`📸 已加入 ${validImageFiles.length} 張照片，點擊下方「儲存並更新照片」即可完成存檔`);
     } catch (err) {
       console.error('Failed to read image files', err);
@@ -134,12 +137,14 @@ export default function PurchaseOrderPhotoModal({
   const handleRemoveExisting = (indexToRemove: number) => {
     setExistingUrls(prev => prev.filter((_, idx) => idx !== indexToRemove));
     setConfirmClearAll(false);
+    setUploadError(null);
   };
 
   const handleRemoveNew = (indexToRemove: number) => {
     setNewImageFiles(prev => prev.filter((_, idx) => idx !== indexToRemove));
     setNewImagePreviews(prev => prev.filter((_, idx) => idx !== indexToRemove));
     setConfirmClearAll(false);
+    setUploadError(null);
   };
 
   const handleSave = async (forceClearEmpty: boolean = false) => {
@@ -148,6 +153,7 @@ export default function PurchaseOrderPhotoModal({
       return;
     }
     setConfirmClearAll(false);
+    setUploadError(null);
 
     try {
       setIsUploading(true);
@@ -155,23 +161,54 @@ export default function PurchaseOrderPhotoModal({
       const failedIndices = new Set<number>();
       let firstError = '';
       let uploadedCount = 0;
+      let compactFallbackCount = 0;
+      let driveSkippedOrFailed = !isCloudConfigured;
 
       if (newImagePreviews.length > 0) {
         for (let i = 0; i < newImagePreviews.length; i++) {
-          setUploadProgress(`正在壓縮並上傳新照片 (${i + 1}/${newImagePreviews.length})...`);
           const preview = newImagePreviews[i];
-          const optimized = await optimizeImageForUpload(preview);
-          const fileName = `PO_${po.po_id}_Doc_${Date.now()}_${i + 1}.jpg`;
+          let driveSuccess = false;
 
-          const uploadRes = await uploadInvoiceImage(optimized, fileName);
-          if (uploadRes.success && uploadRes.url && !uploadRes.url.startsWith('data:image')) {
-            finalUrls.push(uploadRes.url);
-            uploadedCount++;
-          } else {
-            failedIndices.add(i);
-            if (!firstError) {
-              firstError = uploadRes.error || '無法上傳至 Google Drive（為保護試算表不超過 50,000 字元上限，已擋下直接寫入）';
+          if (isCloudConfigured) {
+            setUploadProgress(`正在壓縮並上傳新照片 (${i + 1}/${newImagePreviews.length})...`);
+            const optimized = await optimizeImageForUpload(preview);
+            const fileName = `PO_${po.po_id}_Doc_${Date.now()}_${i + 1}.jpg`;
+            const uploadRes = await uploadInvoiceImage(optimized, fileName);
+
+            if (uploadRes.success && uploadRes.url && !uploadRes.url.startsWith('data:image')) {
+              finalUrls.push(uploadRes.url);
+              uploadedCount++;
+              driveSuccess = true;
+            } else {
+              driveSkippedOrFailed = true;
+              if (!firstError) {
+                firstError = uploadRes.error || '無法上傳至 Google Drive';
+              }
             }
+          } else if (!firstError) {
+            firstError = '尚未設定 Google Apps Script 網址';
+          }
+
+          if (!driveSuccess) {
+            setUploadProgress(`雲端硬碟未回應，改以精簡圖直接存檔 (${i + 1}/${newImagePreviews.length})...`);
+            const currentCellLen = finalUrls.join('\n').length;
+            const remainingCount = Math.max(1, newImagePreviews.length - i);
+            const remainingBudget = 43500 - currentCellLen - (finalUrls.length > 0 ? 1 : 0);
+            const perImageBudget = Math.floor(remainingBudget / remainingCount);
+
+            if (perImageBudget >= 8000) {
+              const compactDataUrl = await compressImageForSheetCell(
+                preview,
+                Math.min(36000, perImageBudget)
+              );
+              if (compactDataUrl && (finalUrls.join('\n').length + (finalUrls.length > 0 ? 1 : 0) + compactDataUrl.length) <= 44500) {
+                finalUrls.push(compactDataUrl);
+                compactFallbackCount++;
+                continue;
+              }
+            }
+
+            failedIndices.add(i);
           }
         }
       }
@@ -184,29 +221,39 @@ export default function PurchaseOrderPhotoModal({
         existingUrls.some((u, idx) => u !== origUrls[idx]);
 
       if (failedIndices.size > 0) {
-        if (uploadedCount > 0 || existingChanged) {
-          setUploadProgress('正在儲存已成功上傳的照片...');
+        const savedAny = uploadedCount > 0 || compactFallbackCount > 0 || existingChanged;
+        if (savedAny) {
+          setUploadProgress('正在儲存已處理的照片...');
           await onSaveImages(po.po_id, finalUrls.join('\n'));
           setExistingUrls(finalUrls);
         }
         setNewImageFiles(prev => prev.filter((_, idx) => failedIndices.has(idx)));
         setNewImagePreviews(prev => prev.filter((_, idx) => failedIndices.has(idx)));
-        showToast(
-          uploadedCount > 0
-            ? `⚠️ 已存檔 ${uploadedCount} 張照片，但有 ${failedIndices.size} 張上傳 Google Drive 失敗：${firstError}`
-            : `❌ 單據照片上傳 Google Drive 失敗：${firstError}（未變更試算表資料，請重試）`
-        );
+        const errDetail = firstError || '圖片超出試算表儲存格 45,000 字元限制且無法上傳至 Google Drive';
+        const fullErrMsg = savedAny
+          ? `已存檔 ${uploadedCount + compactFallbackCount} 張照片，但有 ${failedIndices.size} 張失敗（超出試算表單格容量上限）：${errDetail}`
+          : `單據照片上傳失敗：${errDetail}（如多張照片超出試算表單格上限，請確認 Apps Script 已更新並授權 Google 雲端硬碟權限）`;
+        setUploadError(fullErrMsg);
+        showToast(`❌ ${fullErrMsg}`);
         return;
       }
 
       const mergedUrlString = finalUrls.join('\n');
       setUploadProgress('正在儲存採購單紀錄...');
       await onSaveImages(po.po_id, mergedUrlString);
-      showToast(`✅ 採購單【${po.po_id}】單據照片已成功更新存檔！(共 ${finalUrls.length} 張)`);
+      if (compactFallbackCount > 0 && driveSkippedOrFailed) {
+        showToast(
+          `✅ 採購單【${po.po_id}】已改用精簡壓縮圖直接存檔 (共 ${finalUrls.length} 張)（Google Drive 上傳未成功：${firstError}）`
+        );
+      } else {
+        showToast(`✅ 採購單【${po.po_id}】單據照片已成功更新存檔！(共 ${finalUrls.length} 張)`);
+      }
       onClose();
     } catch (err: any) {
       console.error('Failed to save purchase order photos', err);
-      showToast(`❌ 儲存單據照片失敗: ${err.message || '未知錯誤'}`);
+      const errMsg = `儲存單據照片失敗: ${err?.message || '未知錯誤'}`;
+      setUploadError(errMsg);
+      showToast(`❌ ${errMsg}`);
     } finally {
       setIsUploading(false);
       setUploadProgress('');
@@ -288,12 +335,32 @@ export default function PurchaseOrderPhotoModal({
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 custom-scrollbar">
+          {uploadError && (
+            <div className="p-3 rounded-xl bg-rose-500/12 border border-rose-500/35 flex items-start justify-between gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                <div className="space-y-0.5 break-words">
+                  <p className="font-bold">照片儲存未完成</p>
+                  <p className="text-[11px] leading-relaxed">{uploadError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUploadError(null)}
+                className="ds-icon-btn !min-h-[28px] !min-w-[28px] text-rose-600 dark:text-rose-300 hover:bg-rose-500/15 shrink-0"
+                title="關閉提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {!isCloudConfigured && (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <div className="space-y-0.5">
                 <p className="font-bold">尚未設定 Google Apps Script 雲端連線</p>
-                <p className="text-[11px] opacity-90">新增單據照片需透過 Apps Script 上傳至 Google Drive 歸檔；請先至「系統設定 / 後端代碼與文件」完成連線設定，再點擊儲存上傳。</p>
+                <p className="text-[11px] opacity-90">將自動改為精簡壓縮圖存檔於本機（受單格字數上限限制約 1 張）；若需高畫質多張歸檔至 Google Drive，請先至「設定與同步」完成連線設定。</p>
               </div>
             </div>
           )}

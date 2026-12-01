@@ -101,6 +101,66 @@ export async function optimizeImageForUpload(imageSrc: string): Promise<string> 
   });
 }
 
+// Compact JPEG compression fallback when Google Drive upload is unavailable, targeting <= maxChars for Google Sheets cell storage
+export async function compressImageForSheetCell(imageSrc: string, maxChars: number = 38000): Promise<string | null> {
+  if (!imageSrc) return null;
+  if (imageSrc.startsWith('data:image/jpeg') && imageSrc.length <= maxChars) {
+    return imageSrc;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (!imageSrc.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => {
+      if (!img.width || !img.height) {
+        resolve(null);
+        return;
+      }
+      const attempts: Array<{ maxDim: number; quality: number }> = [
+        { maxDim: 1200, quality: 0.72 },
+        { maxDim: 960, quality: 0.62 },
+        { maxDim: 800, quality: 0.55 },
+        { maxDim: 640, quality: 0.48 },
+        { maxDim: 480, quality: 0.40 },
+        { maxDim: 360, quality: 0.35 }
+      ];
+      for (const { maxDim, quality } of attempts) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        canvas.width = Math.max(1, w);
+        canvas.height = Math.max(1, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= maxChars) {
+          resolve(dataUrl);
+          return;
+        }
+      }
+      resolve(null);
+    };
+    img.onerror = () => resolve(null);
+    img.src = imageSrc;
+  });
+}
+
 // Image pre-processing for dot-matrix printing & receipt contrast
 export async function preprocessInvoiceImage(imageSrc: string): Promise<string> {
   return new Promise((resolve) => {

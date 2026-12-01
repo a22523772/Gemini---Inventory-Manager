@@ -11,7 +11,7 @@ import {
   PendingPurchaseOrderDraft
 } from '../store/useStore';
 import { Product, PurchaseOrder, PurchaseOrderItem, Vendor } from '../lib/db';
-import { performLocalInvoiceOcr, calculateSimilarity, optimizeImageForUpload } from '../lib/localOcrEngine';
+import { performLocalInvoiceOcr, calculateSimilarity, optimizeImageForUpload, compressImageForSheetCell } from '../lib/localOcrEngine';
 import { format } from 'date-fns';
 import { 
   Truck, Camera, Plus, Search, CheckCircle2, Clock, 
@@ -891,10 +891,11 @@ export default function Purchases() {
 
     setIsSavingStockIn(true);
     try {
-      // 1. Upload photos to Google Drive (if configured); skip oversized base64 on failure
+      // 1. Upload photos to Google Drive (if configured); fall back to compact Sheet-compatible JPEG if Drive fails
       let finalImageUrl = '';
       const uploadedUrls: string[] = [];
       let failedUploadCount = 0;
+      let compactFallbackCount = 0;
       let firstUploadError = '';
 
       for (let i = 0; i < confirmImageUrls.length; i++) {
@@ -906,9 +907,19 @@ export default function Purchases() {
           if (uploadRes.success && uploadRes.url && !uploadRes.url.startsWith('data:image')) {
             uploadedUrls.push(uploadRes.url);
           } else {
-            failedUploadCount++;
             if (!firstUploadError) {
               firstUploadError = uploadRes.error || 'Google Drive 上傳失敗';
+            }
+            const currentLen = uploadedUrls.join('\n').length;
+            const remainingBudget = 43500 - currentLen - (uploadedUrls.length > 0 ? 1 : 0);
+            const compactUrl = remainingBudget >= 8000
+              ? await compressImageForSheetCell(img, Math.min(36000, remainingBudget))
+              : null;
+            if (compactUrl && (currentLen + (uploadedUrls.length > 0 ? 1 : 0) + compactUrl.length) <= 44500) {
+              uploadedUrls.push(compactUrl);
+              compactFallbackCount++;
+            } else {
+              failedUploadCount++;
             }
           }
         } else {
@@ -918,6 +929,8 @@ export default function Purchases() {
 
       if (failedUploadCount > 0) {
         showToast(`⚠️ 有 ${failedUploadCount} 張單據照片上傳 Google Drive 失敗（${firstUploadError}），已先完成入庫登記，請稍後在採購單點「補傳單據」補傳照片。`);
+      } else if (compactFallbackCount > 0) {
+        showToast(`ℹ️ Google Drive 上傳未成功（${firstUploadError}），已自動改用精簡圖隨入庫紀錄存檔。`);
       }
 
       if (uploadedUrls.length > 0) {

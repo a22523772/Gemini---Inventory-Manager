@@ -41,7 +41,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-[calc(100vw-2rem)] ds-panel px-4 py-2.5 md:px-5 md:py-2 rounded-xl border border-sky-500/35 text-sm md:text-xs font-semibold text-[var(--text-primary)] shadow-xl flex items-center gap-2 truncate"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] max-w-[calc(100vw-2rem)] sm:max-w-xl ds-panel px-4 py-2.5 md:px-5 md:py-2.5 rounded-xl border border-sky-500/35 text-sm md:text-xs font-semibold text-[var(--text-primary)] shadow-xl flex items-center gap-2 break-words"
         >
           {toastMessage}
         </div>
